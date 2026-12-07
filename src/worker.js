@@ -23,10 +23,12 @@ export default { async fetch(request, env) {
         total += m.content.length; return { role: m.role, content: m.content };
       });
       if (invalid || total > 24000) return json({ error: "Invalid or oversized conversation" }, 400);
-      const key = "rin:" + new Date().toISOString().slice(0, 10) + ":" + await ipKey(request);
-      const count = Number(await env.RATE_LIMIT.get(key) || 0);
-      if (count >= 30) return json({ error: "Daily per-IP request limit reached" }, 429);
-      await env.RATE_LIMIT.put(key, String(count + 1), { expirationTtl: 86400 });
+      if (env.RATE_LIMIT) {
+        const key = "rin:" + new Date().toISOString().slice(0, 10) + ":" + await ipKey(request);
+        const count = Number(await env.RATE_LIMIT.get(key) || 0);
+        if (count >= 30) return json({ error: "Daily per-IP request limit reached" }, 429);
+        await env.RATE_LIMIT.put(key, String(count + 1), { expirationTtl: 86400 });
+      }
       const model = MODELS.has(body.model) ? body.model : MODEL_DEFAULT;
       const stream = body.stream !== false;
       const result = await env.AI.run(model, { messages, max_tokens: Math.min(Math.max(Number(body.max_tokens) || 768, 64), 1200), temperature: 0.65, stream, chat_template_kwargs: { enable_thinking: false } });
