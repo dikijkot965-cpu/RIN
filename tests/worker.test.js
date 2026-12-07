@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import worker from '../dist/worker.js';
+test('health',async()=>{const r=await worker.fetch(new Request('https://rin.test/api/health'),{});const d=await r.json();assert.equal(r.status,200);assert.equal(d.model,'@cf/google/gemma-4-26b-a4b-it')});
+test('root UI',async()=>{const r=await worker.fetch(new Request('https://rin.test/'),{});assert.match(await r.text(),/Русская Императорская Нейросеть/)});
+test('models',async()=>{const r=await worker.fetch(new Request('https://rin.test/api/models'),{});const d=await r.json();assert.ok(d.models.some(x=>x.id===d.default))});
+test('invalid chat',async()=>{const r=await worker.fetch(new Request('https://rin.test/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:'{"messages":[]}'}),{AI:{run:async()=>({response:'x'})}});assert.equal(r.status,400)});
+test('reasoning is disabled and answer normalized',async()=>{const r=await worker.fetch(new Request('https://rin.test/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Привет'}],stream:false})}),{AI:{run:async(_m,i)=>{assert.equal(i.chat_template_kwargs.enable_thinking,false);return{response:'Здравствуйте'}}}});assert.equal((await r.json()).response,'Здравствуйте')});
+test('404',async()=>{const r=await worker.fetch(new Request('https://rin.test/404'),{});assert.equal(r.status,404)});
