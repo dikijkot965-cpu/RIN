@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rin-ai",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "7a79b42a592543faa2cd83f219d2717c" }]
+}
