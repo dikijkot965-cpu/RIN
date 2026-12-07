@@ -1,5 +1,5 @@
 const MODEL_DEFAULT = "@cf/google/gemma-4-26b-a4b-it";
-const MODELS = new Set([MODEL_DEFAULT, "@cf/zai-org/glm-4.7-flash", "@cf/openai/gpt-oss-20b"]);
+const MODELS = new Set([MODEL_DEFAULT]);
 const HTML = __RIN_HTML__;
 const SUPABASE_URL = "https://xxvcsaomkyknudoaixbs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8uEQ0o-7uF66sPZi8EVp5g_SDHXXJx0";
