@@ -1,43 +1,168 @@
 const MODEL_DEFAULT = "@cf/google/gemma-4-26b-a4b-it";
-const MODELS = new Set([MODEL_DEFAULT, "@cf/zai-org/glm-4.7-flash", "@cf/openai/gpt-oss-20b"]);
+const MODELS = new Set([MODEL_DEFAULT]);
 const HTML = __RIN_HTML__;
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const SUPABASE_URL = "https://xxvcsaomkyknudoaixbs.supabase.co";
+const SUPABASE_KEY = "sb_publishable_8uEQ0o-7uF66sPZi8EVp5g_SDHXXJx0";
+const RIN_API = SUPABASE_URL + "/functions/v1/rim-rin";
+const RIM_ORIGIN = "https://rim.dikijkot965.workers.dev";
+const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extraHeaders }
+});
+const cookieValue = (request, name) => {
+  const raw = request.headers.get("cookie") || "";
+  const part = raw.split(";").map(x => x.trim()).find(x => x.startsWith(name + "="));
+  return part ? decodeURIComponent(part.slice(name.length + 1)) : "";
+};
+const bearer = request => (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+async function sessionToken(request, env) {
+  const direct = bearer(request);
+  if (direct) return direct;
+  const id = cookieValue(request, "rin_session");
+  if (!id || !env.AUTH_SESSIONS) return null;
+  return await env.AUTH_SESSIONS.get("session:" + id);
+}
+async function validateSupabaseToken(token) {
+  const response = await fetch(SUPABASE_URL + "/auth/v1/user", {
+    headers: { apikey: SUPABASE_KEY, authorization: "Bearer " + token }
+  });
+  if (!response.ok) return null;
+  const user = await response.json().catch(() => null);
+  return user?.id ? user : null;
+}
+async function rinApi(token, body) {
+  return await fetch(RIN_API, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: SUPABASE_KEY, authorization: "Bearer " + token },
+    body: JSON.stringify(body)
+  });
+}
+async function authenticate(request, env) {
+  const token = await sessionToken(request, env);
+  if (!token) return null;
+  return { token };
+}
+async function infer(request, env, body, token) {
+  if (!env.AI) return json({ error: "Workers AI binding is not configured" }, 503);
+  if (!Array.isArray(body.messages) && body.storage_mode !== "server") return json({ error: "Invalid messages" }, 400);
+  const prepareResponse = await rinApi(token, {
+    action: "prepare_generation",
+    storage_mode: body.storage_mode,
+    source: body.source,
+    conversation_id: body.conversation_id,
+    message: body.message,
+    messages: body.messages
+  });
+  const prepared = await prepareResponse.json().catch(() => ({}));
+  if (!prepareResponse.ok || prepared.ok === false) {
+    const status = prepareResponse.status === 429 ? 429 : (prepareResponse.status || 502);
+    return json({ error: prepared.error || "generation_preparation_failed", quota: prepared.quota }, status);
+  }
+  const context = prepared.result || prepared;
+  if (!Array.isArray(context.messages) || !context.messages.length) return json({ error: "empty_generation_context" }, 502);
+  const model = MODELS.has(body.model) ? body.model : MODEL_DEFAULT;
+  const maxTokens = Math.min(Math.max(Number(body.max_tokens) || 900, 64), 1400);
+  const result = await env.AI.run(model, {
+    messages: context.messages,
+    max_tokens: maxTokens,
+    temperature: 0.78,
+    stream: false,
+    chat_template_kwargs: { enable_thinking: false }
+  });
+  const answer = String(result?.response ?? result?.choices?.[0]?.message?.content ?? "").trim();
+  if (!answer) return json({ error: "empty_model_response" }, 502);
+  const completeResponse = await rinApi(token, {
+    action: "complete_generation",
+    storage_mode: context.storage_mode || body.storage_mode,
+    source: context.source || body.source,
+    conversation_id: body.conversation_id,
+    answer,
+    model
+  });
+  const complete = await completeResponse.json().catch(() => ({}));
+  if (!completeResponse.ok) return json({ error: "answer_generated_but_persistence_failed", response: answer, model, quota: context.quota }, 502);
+  return json({ response: answer, model, quota: context.quota, saved: complete?.result?.saved === true });
+}
 async function ipKey(request) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(request.headers.get("CF-Connecting-IP") || "unknown"));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
 }
 export default { async fetch(request, env) {
   const url = new URL(request.url);
-  if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" } });
-  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.1.0", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
-  if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map((id) => ({ id })) });
-  if ((url.pathname === "/api/chat" || url.pathname === "/v1/chat/completions") && request.method === "POST") {
-    if (!env.AI) return json({ error: "Workers AI binding is not configured" }, 503);
+  if (url.pathname === "/" || url.pathname === "/index.html") {
+    return new Response(HTML, { headers: {
+      "content-type": "text/html; charset=utf-8",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' " + RIM_ORIGIN + "; base-uri 'none'"
+    }});
+  }
+  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.0", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
+  if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
+  if (url.pathname === "/api/auth/session" && request.method === "POST") {
+    if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
+    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    const token = String(body?.access_token || "");
+    if (!token || token.length > 8192) return json({ error: "access_token_required" }, 400);
+    const user = await validateSupabaseToken(token);
+    if (!user) return json({ error: "invalid_rim_session" }, 401);
+    const id = crypto.randomUUID();
+    await env.AUTH_SESSIONS.put("session:" + id, token, { expirationTtl: 43200 });
+    return json({ ok: true, user: { id: user.id, email: user.email || null } }, 200, {
+      "set-cookie": "rin_session=" + encodeURIComponent(id) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200"
+    });
+  }
+  if (url.pathname === "/api/auth/me" && request.method === "GET") {
+    const auth = await authenticate(request, env);
+    if (!auth) return json({ error: "login_required" }, 401);
+    const response = await rinApi(auth.token, { action: "profile" });
+    const data = await response.json().catch(() => ({}));
+    return json(data, response.status);
+  }
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+    const id = cookieValue(request, "rin_session");
+    if (id && env.AUTH_SESSIONS) await env.AUTH_SESSIONS.delete("session:" + id);
+    return json({ ok: true }, 200, { "set-cookie": "rin_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+  }
+  if (url.pathname === "/api/rin" && request.method === "POST") {
+    const auth = await authenticate(request, env);
+    if (!auth) return json({ error: "login_required" }, 401);
+    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!body || typeof body.action !== "string") return json({ error: "action_required" }, 400);
+    const response = await rinApi(auth.token, body);
+    const data = await response.json().catch(() => ({}));
+    return json(data, response.status);
+  }
+  if (url.pathname === "/api/chat" && request.method === "POST") {
+    const auth = await authenticate(request, env);
+    if (!auth) return json({ error: "login_required" }, 401);
+    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!body || typeof body !== "object") return json({ error: "invalid_request" }, 400);
+    if (body.storage_mode === "browser" && (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 32)) return json({ error: "invalid_messages" }, 400);
+    if (body.storage_mode === "server" && (!body.conversation_id || typeof body.message !== "string")) return json({ error: "server_message_required" }, 400);
     try {
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "Request body must be valid JSON" }, 400); }
-      if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 40) return json({ error: "Invalid messages" }, 400);
-      let total = 0, invalid = false;
-      const messages = body.messages.map((m) => {
-        if (!m || !["system", "user", "assistant"].includes(m.role) || typeof m.content !== "string" || !m.content.trim() || m.content.length > 12000) { invalid = true; return null; }
-        total += m.content.length; return { role: m.role, content: m.content };
-      });
-      if (invalid || total > 24000) return json({ error: "Invalid or oversized conversation" }, 400);
       if (env.RATE_LIMIT) {
-        const key = "rin:" + new Date().toISOString().slice(0, 10) + ":" + await ipKey(request);
+        const key = "rin-ip:" + new Date().toISOString().slice(0, 10) + ":" + await ipKey(request);
         const count = Number(await env.RATE_LIMIT.get(key) || 0);
-        if (count >= 30) return json({ error: "Daily per-IP request limit reached" }, 429);
+        if (count >= 120) return json({ error: "ip_daily_limit_reached" }, 429);
         await env.RATE_LIMIT.put(key, String(count + 1), { expirationTtl: 86400 });
       }
-      const model = MODELS.has(body.model) ? body.model : MODEL_DEFAULT;
-      const stream = body.stream !== false;
-      const result = await env.AI.run(model, { messages, max_tokens: Math.min(Math.max(Number(body.max_tokens) || 768, 64), 1200), temperature: 0.65, stream, chat_template_kwargs: { enable_thinking: false } });
-      if (stream && result instanceof ReadableStream) return new Response(result, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no" } });
-      const answer = result?.response ?? result?.choices?.[0]?.message?.content ?? "";
-      if (url.pathname === "/v1/chat/completions") return json({ id: crypto.randomUUID(), object: "chat.completion", model, choices: [{ index: 0, message: { role: "assistant", content: answer }, finish_reason: "stop" }] });
-      return json({ response: answer, model });
-    } catch (error) { return json({ error: "Model inference failed", detail: String(error.message || error).slice(0, 400) }, 502); }
+      return await infer(request, env, body, auth.token);
+    } catch (error) {
+      return json({ error: "model_inference_failed", detail: String(error?.message || error).slice(0, 300) }, 502);
+    }
   }
-  if (url.pathname === "/v1/models") return json({ object: "list", data: [...MODELS].map((id) => ({ id, object: "model", owned_by: "cloudflare" })) });
+  if (url.pathname === "/v1/models") return json({ object: "list", data: [...MODELS].map(id => ({ id, object: "model", owned_by: "cloudflare" })) });
+  if (url.pathname === "/v1/chat/completions" && request.method === "POST") {
+    const auth = await authenticate(request, env);
+    if (!auth) return json({ error: "login_required" }, 401);
+    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 32) return json({ error: "invalid_messages" }, 400);
+    const messages = body.messages.filter(m => m && ["user","assistant"].includes(m.role) && typeof m.content === "string").map(m => ({ role: m.role, content: m.content }));
+    if (!messages.length) return json({ error: "invalid_messages" }, 400);
+    const response = await infer(request, env, { storage_mode: "browser", messages, model: body.model, max_tokens: body.max_tokens }, auth.token);
+    const data = await response.json();
+    if (!response.ok) return json(data, response.status);
+    return json({ id: crypto.randomUUID(), object: "chat.completion", model: data.model, choices: [{ index: 0, message: { role: "assistant", content: data.response }, finish_reason: "stop" }] });
+  }
   return json({ error: "Not found" }, 404);
-} };
+}};
