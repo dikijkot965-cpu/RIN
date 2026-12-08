@@ -8,7 +8,7 @@ RIN — отдельное AI-приложение на Cloudflare Workers AI, �
 
 - Cloudflare Worker — UI, API gateway и inference.
 - Cloudflare Workers AI — генерация ответов.
-- Cloudflare KV — PKCE verifier, standalone RIM ID access/refresh tokens и best-effort IP rate limit. Supabase JWT встроенного режима в KV не сохраняется.
+- Cloudflare KV — AES-256-GCM encrypted PKCE verifier and standalone RIM ID access/refresh tokens, plus best-effort IP rate limit. The embedded Supabase JWT is never persisted in KV.
 - Supabase Edge Function `rim-rin` — проверка RIM-сессии, пользовательские настройки, история, квоты и контроль доступа.
 - Supabase — серверные диалоги, сообщения, пользовательские настройки, суточные счётчики.
 - RIM bridge — передача Supabase access token из RIM в RIN через `postMessage` с проверкой точного origin. Встроенный токен остаётся только в памяти iframe и передаётся в `Authorization`; Worker не записывает его в KV.
@@ -55,10 +55,15 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Исходный код RIN 0.2.1 обновлён в `main`. Production Worker `rin-ai` остаётся на ранее опубликованной версии 7: этот commit не деплоит Worker. `AUTH_SESSIONS` и `rim-rin` Edge Function уже подключены; health endpoint и PKCE challenge проверялись ранее. Авторизованный вход необходимо проверять отдельно после ручного деплоя.
+- Исходный код RIN 0.2.2 обновлён в `main`. Production Worker `rin-ai` остаётся на ранее опубликованной версии 7: этот commit не деплоит Worker. Перед деплоем обязательно задать secret ``RIN_SESSION_ENCRYPTION_KEY`` (минимум 32 случайных символа) через Cloudflare Worker Secrets. `AUTH_SESSIONS` и `rim-rin` Edge Function уже подключены; health endpoint и PKCE challenge проверялись ранее. Авторизованный вход необходимо проверять отдельно после ручного деплоя.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату должен быть явно включён каждым его участником. RIN не читает сообщения до выполнения этого условия.
-- Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID по-прежнему хранит RIM ID access/refresh tokens в KV — шифрование этих отдельных credentials остаётся самостоятельной задачей.
+- Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID хранит access/refresh tokens и PKCE verifier в AES-256-GCM envelopes с HKDF-derived key и per-record AAD. Старые plaintext records остаются читаемыми до истечения TTL; после refresh они записываются уже в зашифрованном виде.
 - Серверные диалоги отделены от переписок RIM.
 - Бесплатная квота Workers AI остаётся ограниченной; лимиты RIN не увеличивают квоту Cloudflare.
 
+
+
+### Required Worker secret
+
+Before deploying source version 0.2.2, add a Cloudflare Worker secret named `RIN_SESSION_ENCRYPTION_KEY` with at least 32 cryptographically random characters (prefer 32 random bytes encoded as base64url). Never put this value in `wrangler.jsonc`, Git, or a plain `vars` entry. The Worker refuses new PKCE sessions with HTTP 503 when the secret is missing. The same key must be retained across deployments; rotating it invalidates encrypted sessions and requires users to sign in again.

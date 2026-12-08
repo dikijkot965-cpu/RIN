@@ -17,13 +17,69 @@ const cookieValue = (request, name) => {
   const part = raw.split(";").map(x => x.trim()).find(x => x.startsWith(name + "="));
   return part ? decodeURIComponent(part.slice(name.length + 1)) : "";
 };
+const SESSION_ENVELOPE_PREFIX = "rinenc:v1:";
+const sessionEncoder = new TextEncoder();
+const sessionDecoder = new TextDecoder();
+const base64UrlEncode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+const base64UrlDecode = value => {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+};
+async function sessionEncryptionKey(env) {
+  const secret = String(env.RIN_SESSION_ENCRYPTION_KEY || "");
+  if (secret.length < 32) throw new Error("session_encryption_key_missing_or_weak");
+  const material = await crypto.subtle.importKey("raw", sessionEncoder.encode(secret), "HKDF", false, ["deriveKey"]);
+  return await crypto.subtle.deriveKey({
+    name: "HKDF",
+    hash: "SHA-256",
+    salt: sessionEncoder.encode("RIN_AUTH_SESSIONS_V1"),
+    info: sessionEncoder.encode("AES_256_GCM")
+  }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function encodeAuthSession(env, storageKey, value) {
+  const key = await sessionEncryptionKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = sessionEncoder.encode("RIN_AUTH_SESSIONS:v1:" + storageKey);
+  const ciphertext = await crypto.subtle.encrypt({
+    name: "AES-GCM", iv, additionalData
+  }, key, sessionEncoder.encode(value));
+  return SESSION_ENVELOPE_PREFIX + base64UrlEncode(iv) + "." + base64UrlEncode(new Uint8Array(ciphertext));
+}
+async function decodeAuthSession(env, storageKey, stored) {
+  if (!stored.startsWith("rinenc:")) return stored; // Legacy values remain readable until their original KV TTL expires.
+  const match = /^rinenc:v1:([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)$/.exec(stored);
+  if (!match) throw new Error("invalid_session_envelope");
+  const key = await sessionEncryptionKey(env);
+  const iv = base64UrlDecode(match[1]);
+  const ciphertext = base64UrlDecode(match[2]);
+  const additionalData = sessionEncoder.encode("RIN_AUTH_SESSIONS:v1:" + storageKey);
+  const plaintext = await crypto.subtle.decrypt({
+    name: "AES-GCM", iv, additionalData
+  }, key, ciphertext);
+  return sessionDecoder.decode(plaintext);
+}
+async function getAuthSession(env, storageKey) {
+  const stored = await env.AUTH_SESSIONS.get(storageKey);
+  if (stored === null || stored === undefined) return null;
+  return await decodeAuthSession(env, storageKey, stored);
+}
+async function putAuthSession(env, storageKey, value, options) {
+  const encrypted = await encodeAuthSession(env, storageKey, value);
+  return await env.AUTH_SESSIONS.put(storageKey, encrypted, options);
+}
 const bearer = request => (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
 async function sessionToken(request, env) {
   const direct = bearer(request);
   if (direct) return direct;
   const id = cookieValue(request, "rin_session");
   if (!id || !env.AUTH_SESSIONS) return null;
-  const raw = await env.AUTH_SESSIONS.get("session:" + id);
+  let raw;
+  try { raw = await getAuthSession(env, "session:" + id); }
+  catch (error) {
+    console.error("rin_session_decrypt_failed", error?.name);
+    return null;
+  }
   if (!raw) return null;
   let record;
   try { record = JSON.parse(raw); } catch { return raw; }
@@ -42,7 +98,12 @@ async function sessionToken(request, env) {
   record.rim_id_access_token = next.access_token;
   record.rim_id_refresh_token = next.refresh_token;
   record.expires_at = Date.now() + Number(next.expires_in || 3600) * 1000;
-  await env.AUTH_SESSIONS.put("session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
+  try {
+    await putAuthSession(env, "session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
+  } catch (error) {
+    console.error("rin_session_refresh_persist_failed", error?.name);
+    return null;
+  }
   return record.rim_id_access_token;
 }
 async function rinApi(token, body) {
@@ -112,17 +173,18 @@ export default { async fetch(request, env) {
       "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' " + RIM_ORIGIN + "; base-uri 'none'"
     }});
   }
-  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.1", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
+  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.2", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
   if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
   if (url.pathname === "/auth/start" && request.method === "GET") {
     try {
     if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
+    if (!env.RIN_SESSION_ENCRYPTION_KEY || String(env.RIN_SESSION_ENCRYPTION_KEY).length < 32) return json({ error: "session_encryption_not_configured" }, 503);
     const bytes = crypto.getRandomValues(new Uint8Array(48));
     const verifier = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
     const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const state = crypto.randomUUID();
-    await env.AUTH_SESSIONS.put("oauth:" + state, JSON.stringify({ verifier }), { expirationTtl: 600 });
+    await putAuthSession(env, "oauth:" + state, JSON.stringify({ verifier }), { expirationTtl: 600 });
     const authUrl = new URL(RIM_URL);
     authUrl.searchParams.set("rin_oauth_start", "1");
     authUrl.searchParams.set("state", state);
@@ -138,7 +200,8 @@ export default { async fetch(request, env) {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
     if (!code || !state || !env.AUTH_SESSIONS) return json({ error: "invalid_oauth_callback" }, 400);
-    const stateRaw = await env.AUTH_SESSIONS.get("oauth:" + state);
+    if (!env.RIN_SESSION_ENCRYPTION_KEY || String(env.RIN_SESSION_ENCRYPTION_KEY).length < 32) return json({ error: "session_encryption_not_configured" }, 503);
+    const stateRaw = await getAuthSession(env, "oauth:" + state);
     if (!stateRaw) return json({ error: "oauth_state_expired" }, 400);
     const { verifier } = JSON.parse(stateRaw);
     const tokenResponse = await fetch(RIM_ID + "/token", {
@@ -162,7 +225,7 @@ export default { async fetch(request, env) {
       user_id: userInfo.sub,
       expires_at: Date.now() + Number(tokenSet.expires_in || 3600) * 1000
     };
-    await env.AUTH_SESSIONS.put("session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
+    await putAuthSession(env, "session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
     await env.AUTH_SESSIONS.delete("oauth:" + state);
     const html = `<!doctype html><meta charset="utf-8"><title>RIN — вход выполнен</title><p>RIM ID подтверждён. Возвращаемся в РИН…</p><script>if(window.opener){window.opener.postMessage({type:"RIN_OAUTH_COMPLETE"},${JSON.stringify(url.origin)});window.close()}else{location.replace("/")}</script>`;
     return new Response(html, { headers: {

@@ -6,6 +6,7 @@ const makeKv = () => {
   const map = new Map();
   return { get: async k => map.get(k) ?? null, put: async (k,v) => map.set(k,v), delete: async k => map.delete(k), map };
 };
+const TEST_SESSION_KEY = 'rin-test-session-encryption-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const originalFetch = globalThis.fetch;
 const withFetch = async (handler, fn) => {
   globalThis.fetch = handler;
@@ -136,7 +137,7 @@ test('embedded bearer authentication works without a session KV binding', async 
 
 test('RIM ID OAuth start creates a short-lived PKCE verifier and S256 challenge', async () => {
   const kv = makeKv();
-  const r = await worker.fetch(new Request('https://rin.test/auth/start'), { AUTH_SESSIONS: kv });
+  const r = await worker.fetch(new Request('https://rin.test/auth/start'), { AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY });
   const d = await r.json();
   assert.equal(r.status, 200);
   const auth = new URL(d.auth_url);
@@ -147,12 +148,21 @@ test('RIM ID OAuth start creates a short-lived PKCE verifier and S256 challenge'
   assert.match(auth.searchParams.get('challenge'), /^[A-Za-z0-9_-]{43}$/);
   assert.equal(auth.searchParams.get('redirect_uri'), 'https://rin-ai.dikijkot965.workers.dev/auth/callback');
   const state = auth.searchParams.get('state');
-  const record = JSON.parse(kv.map.get('oauth:' + state));
-  assert.match(record.verifier, /^[0-9a-f]{96}$/);
+  const stored = kv.map.get('oauth:' + state);
+  assert.match(stored, /^rinenc:v1:/);
+  assert.equal(stored.includes(state), false);
+  assert.equal(stored.includes('verifier'), false);
 });
 test('RIM ID OAuth callback exchanges the one-time code and sets an HttpOnly session cookie', async () => {
   const kv = makeKv();
-  await kv.put('oauth:test-state', JSON.stringify({ verifier: 'a'.repeat(96) }), { expirationTtl: 600 });
+  const start = await worker.fetch(new Request('https://rin.test/auth/start'), {
+    AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY
+  });
+  const startData = await start.json();
+  assert.equal(start.status, 200);
+  const state = new URL(startData.auth_url).searchParams.get('state');
+  const encryptedState = kv.map.get('oauth:' + state);
+  assert.match(encryptedState, /^rinenc:v1:/);
   const requests = [];
   await withFetch(async (url, init) => {
     requests.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body || '{}') });
@@ -164,21 +174,99 @@ test('RIM ID OAuth callback exchanges the one-time code and sets an HttpOnly ses
     });
     throw new Error('unexpected OAuth URL');
   }, async () => {
-    const r = await worker.fetch(new Request('https://rin.test/auth/callback?code=one-time-code&state=test-state'), { AUTH_SESSIONS: kv });
+    const r = await worker.fetch(new Request('https://rin.test/auth/callback?code=one-time-code&state=' + state), {
+      AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY
+    });
     const body = await r.text();
     assert.equal(r.status, 200);
     assert.match(r.headers.get('set-cookie'), /HttpOnly/);
     assert.match(body, /RIN_OAUTH_COMPLETE/);
     assert.equal(requests[0].body.grant_type, 'authorization_code');
-    assert.equal(requests[0].body.code_verifier, 'a'.repeat(96));
+    assert.match(requests[0].body.code_verifier, /^[0-9a-f]{96}$/);
     assert.equal(requests[1].headers.authorization, 'Bearer rim-access');
-    assert.equal(await kv.get('oauth:test-state'), null);
+    assert.equal(await kv.get('oauth:' + state), null);
     const cookie = r.headers.get('set-cookie').match(/rin_session=([^;]+)/)[1];
-    const session = JSON.parse(await kv.get('session:' + decodeURIComponent(cookie)));
-    assert.equal(session.rim_id_access_token, 'rim-access');
-    assert.equal(session.rim_id_refresh_token, 'rim-refresh');
-    assert.equal(session.user_id, 'user-42');
+    const sessionKey = 'session:' + decodeURIComponent(cookie);
+    const storedSession = await kv.get(sessionKey);
+    assert.match(storedSession, /^rinenc:v1:/);
+    assert.equal(storedSession.includes('rim-access'), false);
+    assert.equal(storedSession.includes('rim-refresh'), false);
+    let forwardedAuthorization = null;
+    await withFetch(async (url, init) => {
+      forwardedAuthorization = init.headers.authorization;
+      return new Response(JSON.stringify({ ok: true, result: { user: { id: 'user-42' } } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }, async () => {
+      const profile = await worker.fetch(new Request('https://rin.test/api/rin', {
+        method: 'POST',
+        headers: { cookie: 'rin_session=' + decodeURIComponent(cookie), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'profile' })
+      }), { AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY });
+      assert.equal(profile.status, 200);
+    });
+    assert.equal(forwardedAuthorization, 'Bearer rim-access');
   });
+});
+
+
+test('RIM ID OAuth refuses to create plaintext sessions when the encryption secret is missing', async () => {
+  const kv = makeKv();
+  const r = await worker.fetch(new Request('https://rin.test/auth/start'), { AUTH_SESSIONS: kv });
+  const d = await r.json();
+  assert.equal(r.status, 503);
+  assert.equal(d.error, 'session_encryption_not_configured');
+  assert.equal(kv.map.size, 0);
+});
+
+test('tampered encrypted KV sessions fail closed without calling the RIN API', async () => {
+  const kv = makeKv();
+  await kv.put('session:tampered', 'rinenc:v1:AAAA.AAAA');
+  let networkCalls = 0;
+  await withFetch(async () => {
+    networkCalls += 1;
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/api/rin', {
+      method: 'POST',
+      headers: { cookie: 'rin_session=tampered', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'profile' })
+    }), { AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY });
+    assert.equal(r.status, 401);
+    assert.equal(networkCalls, 0);
+  });
+});
+
+test('legacy plaintext RIM ID sessions remain readable and are encrypted on refresh', async () => {
+  const kv = makeKv();
+  await kv.put('session:legacy', JSON.stringify({
+    rim_id_access_token: 'old-access',
+    rim_id_refresh_token: 'old-refresh',
+    user_id: 'user-legacy',
+    expires_at: Date.now() - 1000
+  }), { expirationTtl: 2592000 });
+  const calls = [];
+  await withFetch(async (url, init) => {
+    calls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body || '{}') });
+    if (String(url).endsWith('/token')) return new Response(JSON.stringify({
+      access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ ok: true, result: { user: { id: 'user-legacy' } } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/api/rin', {
+      method: 'POST',
+      headers: { cookie: 'rin_session=legacy', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'profile' })
+    }), { AUTH_SESSIONS: kv, RIN_SESSION_ENCRYPTION_KEY: TEST_SESSION_KEY });
+    assert.equal(r.status, 200);
+  });
+  const migrated = await kv.get('session:legacy');
+  assert.match(migrated, /^rinenc:v1:/);
+  assert.equal(migrated.includes('new-refresh'), false);
+  assert.equal(calls[0].body.grant_type, 'refresh_token');
+  assert.equal(calls[1].headers.authorization, 'Bearer new-access');
 });
 
 test('404', async () => {
