@@ -135,6 +135,10 @@ export default { async fetch(request, env) {
     authUrl.searchParams.set("challenge", challenge);
     authUrl.searchParams.set("redirect_uri", RIM_ID_REDIRECT);
     return json({ auth_url: authUrl.toString() });
+    } catch (error) {
+      console.error("rin_oauth_start_failed", error?.name, error?.message, error?.stack);
+      return json({ error: "oauth_start_failed", detail: String(error?.message || error).slice(0, 180) }, 500);
+    }
   }
   if (url.pathname === "/auth/callback" && request.method === "GET") {
     const code = url.searchParams.get("code");
