@@ -54,7 +54,7 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Эта ветка — подготовка интеграции; до успешного CI, deploy Edge Function и проверки OAuth/session handoff её нельзя считать включённой в production.
+- RIN v0.2 опубликован в `main`; Worker `rin-ai` обновлён, `AUTH_SESSIONS` подключён, `rim-rin` Edge Function развёрнута. CI проходит. Health endpoint и создание PKCE challenge проверены в production; авторизованный вход пользователя ещё нужно проверить из его RIM-сессии.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату должен быть явно включён каждым его участником. RIN не читает сообщения до выполнения этого условия.
 - Текущий RIM login handoff передаёт Supabase-сессию через `postMessage` с проверкой origin. Полный интерактивный PKCE/OIDC callback flow RIM ID требует отдельной end-to-end проверки перед production.
