@@ -20,7 +20,7 @@ const cookieValue = (request, name) => {
 const SESSION_ENVELOPE_PREFIX = "rinenc:v1:";
 const sessionEncoder = new TextEncoder();
 const sessionDecoder = new TextDecoder();
-const base64UrlEncode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+const base64UrlEncode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 const base64UrlDecode = value => {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
@@ -48,7 +48,7 @@ async function encodeAuthSession(env, storageKey, value) {
 }
 async function decodeAuthSession(env, storageKey, stored) {
   if (!stored.startsWith("rinenc:")) return stored; // Legacy values remain readable until their original KV TTL expires.
-  const match = /^rinenc:v1:([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)$/.exec(stored);
+  const match = /^rinenc:v1:([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(stored);
   if (!match) throw new Error("invalid_session_envelope");
   const key = await sessionEncryptionKey(env);
   const iv = base64UrlDecode(match[1]);
