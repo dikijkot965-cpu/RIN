@@ -80,6 +80,53 @@ test('RIM session cookie is HttpOnly and server stored', async () => {
     assert.equal(kv.map.size, 1);
   });
 });
+
+test('RIM ID OAuth start creates a short-lived PKCE verifier and S256 challenge', async () => {
+  const kv = makeKv();
+  const r = await worker.fetch(new Request('https://rin.test/auth/start'), { AUTH_SESSIONS: kv });
+  const d = await r.json();
+  assert.equal(r.status, 200);
+  const auth = new URL(d.auth_url);
+  assert.equal(auth.origin, 'https://rim.dikijkot965.workers.dev');
+  assert.equal(auth.searchParams.get('rin_oauth_start'), '1');
+  assert.match(auth.searchParams.get('state'), /^[0-9a-f-]{36}$/i);
+  assert.match(auth.searchParams.get('challenge'), /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(auth.searchParams.get('redirect_uri'), 'https://rin-ai.dikijkot965.workers.dev/auth/callback');
+  const state = auth.searchParams.get('state');
+  const record = JSON.parse(kv.map.get('oauth:' + state));
+  assert.match(record.verifier, /^[0-9a-f]{96}$/);
+});
+test('RIM ID OAuth callback exchanges the one-time code and sets an HttpOnly session cookie', async () => {
+  const kv = makeKv();
+  await kv.put('oauth:test-state', JSON.stringify({ verifier: 'a'.repeat(96) }), { expirationTtl: 600 });
+  const requests = [];
+  await withFetch(async (url, init) => {
+    requests.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body || '{}') });
+    if (String(url).endsWith('/token')) return new Response(JSON.stringify({
+      access_token: 'rim-access', refresh_token: 'rim-refresh', expires_in: 3600, user_id: 'user-42'
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (String(url).endsWith('/userinfo')) return new Response(JSON.stringify({ sub: 'user-42' }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+    throw new Error('unexpected OAuth URL');
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/auth/callback?code=one-time-code&state=test-state'), { AUTH_SESSIONS: kv });
+    const body = await r.text();
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('set-cookie'), /HttpOnly/);
+    assert.match(body, /RIN_OAUTH_COMPLETE/);
+    assert.equal(requests[0].body.grant_type, 'authorization_code');
+    assert.equal(requests[0].body.code_verifier, 'a'.repeat(96));
+    assert.equal(requests[1].body, undefined);
+    assert.equal(await kv.get('oauth:test-state'), null);
+    const cookie = r.headers.get('set-cookie').match(/rin_session=([^;]+)/)[1];
+    const session = JSON.parse(await kv.get('session:' + decodeURIComponent(cookie)));
+    assert.equal(session.rim_id_access_token, 'rim-access');
+    assert.equal(session.rim_id_refresh_token, 'rim-refresh');
+    assert.equal(session.user_id, 'user-42');
+  });
+});
+
 test('404', async () => {
   const r = await worker.fetch(new Request('https://rin.test/404'), {});
   assert.equal(r.status, 404);
