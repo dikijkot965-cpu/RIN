@@ -4,6 +4,19 @@
 
 RIN — отдельное AI-приложение на Cloudflare Workers AI, которое также встраивается в мессенджер RIM. Пользовательская идентичность берётся из RIM ID; второй аккаунт RIN не создаётся.
 
+## RIM embedded mode
+
+When RIN is opened from inside RIM, it uses the authenticated RIM Supabase session handed to the iframe by the RIM bridge. The embedded page does not offer a second RIM ID login and does not persist the RIM bearer token in a RIN cookie or KV store. The Worker renders the embedded auth gate server-side and sends `no-store` cache headers so an older standalone login screen cannot be reused.
+
+Standalone RIN access remains available through the RIM ID authorization-code flow with PKCE S256. That flow is separate from the embedded RIM experience.
+
+RIM chat triggers are server-authoritative:
+- The dedicated direct RIN chat responds to the user's messages.
+- Ordinary direct/group chats require the user's explicit read, write and trigger permissions, and every other non-RIN participant must grant all three permissions too.
+- Channels, secret conversations, E2E conversations, and encrypted message rows are excluded.
+- The bridge forwards only a message ID to the Edge Function. The Edge Function checks permissions before reading message text; the database rechecks consent and the processing lease before loading up to 20 recent plaintext messages and again before committing the reply.
+- Trigger claims are idempotent and internal Worker tokens are short-lived, hashed at rest, and limited to the prepare/complete generation pair.
+
 ## Архитектура
 
 - Cloudflare Worker — UI, API gateway и inference.
