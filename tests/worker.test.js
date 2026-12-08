@@ -273,3 +273,19 @@ test('404', async () => {
   const r = await worker.fetch(new Request('https://rin.test/404'), {});
   assert.equal(r.status, 404);
 });
+
+
+test('embedded root response hides RIM ID login server-side and disables stale HTML caching', async () => {
+  const embedded = await worker.fetch(new Request('https://rin.test/?embedded=1'), {});
+  const embeddedHtml = await embedded.text();
+  assert.equal(embedded.status, 200);
+  assert.match(embeddedHtml, /id="login" hidden/);
+  assert.match(embeddedHtml, /Ожидаем защищённую сессию из RIM/);
+  assert.match(embedded.headers.get('cache-control') || '', /no-store/);
+
+  const standalone = await worker.fetch(new Request('https://rin.test/'), {});
+  const standaloneHtml = await standalone.text();
+  assert.equal(standalone.status, 200);
+  assert.match(standaloneHtml, /id="login" style=/);
+  assert.doesNotMatch(standaloneHtml, /id="login" hidden/);
+});
