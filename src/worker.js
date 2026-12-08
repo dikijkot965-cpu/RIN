@@ -181,7 +181,7 @@ export default { async fetch(request, env) {
       "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' " + RIM_ORIGIN + "; base-uri 'none'"
     }});
   }
-  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.2", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
+  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.3", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
   if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
   if (url.pathname === "/auth/start" && request.method === "GET") {
     try {
