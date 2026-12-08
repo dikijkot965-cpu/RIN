@@ -22,6 +22,13 @@ test('root serves the RIN application', async () => {
   assert.match(await r.text(), /Войти через RIM ID/);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors/);
 });
+
+test('embedded auth keeps the Supabase bearer in iframe memory instead of posting it for KV persistence', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.match(html, /async function acceptToken\\(token\\)\\{state\\.token=token;await bootstrap\\(\\);\\}/);
+  assert.doesNotMatch(html, /post\\(['"]\\/api\\/auth\\/session/);
+});
 test('RIN UI exposes a local Markdown conversation export without changing generation APIs', async () => {
   const r = await worker.fetch(new Request('https://rin.test/'), {});
   const html = await r.text();
@@ -86,20 +93,44 @@ test('authenticated browser generation reserves quota and saves through RIN API'
     assert.equal(calls[1].body.action, 'complete_generation');
   });
 });
-test('RIM session cookie is HttpOnly and server stored', async () => {
-  await withFetch(async () => new Response(JSON.stringify({ id: 'user-1', email: 'test@example.invalid' }), {
-    status: 200, headers: { 'content-type': 'application/json' }
-  }), async () => {
-    const kv = makeKv();
+test('legacy Supabase session endpoint is disabled and never stores bearer tokens', async () => {
+  const kv = makeKv();
+  let networkCalls = 0;
+  await withFetch(async () => {
+    networkCalls += 1;
+    return new Response(JSON.stringify({ id: 'user-1' }), { status: 200 });
+  }, async () => {
     const r = await worker.fetch(new Request('https://rin.test/api/auth/session', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ access_token: 'valid.session.token' })
     }), { AUTH_SESSIONS: kv });
     const d = await r.json();
+    assert.equal(r.status, 410);
+    assert.equal(d.error, 'session_cookie_storage_disabled');
+    assert.equal(kv.map.size, 0);
+    assert.equal(networkCalls, 0);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal(r.headers.get('set-cookie'), null);
+  });
+});
+
+test('embedded bearer authentication works without a session KV binding', async () => {
+  const calls = [];
+  await withFetch(async (url, init) => {
+    calls.push({ url: String(url), authorization: init.headers.authorization });
+    return new Response(JSON.stringify({ ok: true, result: { user: { id: 'user-1' } } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/api/rin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer in-memory-rim-token' },
+      body: JSON.stringify({ action: 'profile' })
+    }), {});
     assert.equal(r.status, 200);
-    assert.equal(d.user.id, 'user-1');
-    assert.match(r.headers.get('set-cookie'), /HttpOnly/);
-    assert.equal(kv.map.size, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].authorization, 'Bearer in-memory-rim-token');
   });
 });
 

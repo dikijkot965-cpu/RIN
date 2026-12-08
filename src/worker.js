@@ -45,14 +45,6 @@ async function sessionToken(request, env) {
   await env.AUTH_SESSIONS.put("session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
   return record.rim_id_access_token;
 }
-async function validateSupabaseToken(token) {
-  const response = await fetch(SUPABASE_URL + "/auth/v1/user", {
-    headers: { apikey: SUPABASE_KEY, authorization: "Bearer " + token }
-  });
-  if (!response.ok) return null;
-  const user = await response.json().catch(() => null);
-  return user?.id ? user : null;
-}
 async function rinApi(token, body) {
   return await fetch(RIN_API, {
     method: "POST",
@@ -120,7 +112,7 @@ export default { async fetch(request, env) {
       "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' " + RIM_ORIGIN + "; base-uri 'none'"
     }});
   }
-  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.0", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
+  if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.1", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
   if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
   if (url.pathname === "/auth/start" && request.method === "GET") {
     try {
@@ -180,17 +172,10 @@ export default { async fetch(request, env) {
     }});
   }
   if (url.pathname === "/api/auth/session" && request.method === "POST") {
-    if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
-    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
-    const token = String(body?.access_token || "");
-    if (!token || token.length > 8192) return json({ error: "access_token_required" }, 400);
-    const user = await validateSupabaseToken(token);
-    if (!user) return json({ error: "invalid_rim_session" }, 401);
-    const id = crypto.randomUUID();
-    await env.AUTH_SESSIONS.put("session:" + id, token, { expirationTtl: 43200 });
-    return json({ ok: true, user: { id: user.id, email: user.email || null } }, 200, {
-      "set-cookie": "rin_session=" + encodeURIComponent(id) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200"
-    });
+    return json({
+      error: "session_cookie_storage_disabled",
+      detail: "Embedded RIM sessions are held in iframe memory and sent as bearer tokens; use RIM ID PKCE for standalone login."
+    }, 410);
   }
   if (url.pathname === "/api/auth/me" && request.method === "GET") {
     const auth = await authenticate(request, env);
