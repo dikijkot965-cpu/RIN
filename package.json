@@ -1,1 +1,16 @@
-{"name":"rin-ai","version":"0.2.2","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","pretest":"npm run build","test":"node --test tests/*.test.js","dev":"wrangler dev","deploy":"npm run build && wrangler deploy"},"devDependencies":{"wrangler":"^4.50.0"}}
+{
+  "name": "rin-ai",
+  "version": "0.2.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test": "node --test tests/*.test.js",
+    "dev": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
+}
