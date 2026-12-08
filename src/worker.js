@@ -166,8 +166,16 @@ async function ipKey(request) {
 export default { async fetch(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/" || url.pathname === "/index.html") {
-    return new Response(HTML, { headers: {
+    const embedded = url.searchParams.get("embedded") === "1";
+    const page = embedded
+      ? HTML
+        .replace('id="login"', 'id="login" hidden')
+        .replace("Доступ к перепискам RIM по умолчанию выключен.", "Ожидаем защищённую сессию из RIM…")
+      : HTML;
+    return new Response(page, { headers: {
       "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store, max-age=0, must-revalidate",
+      "pragma": "no-cache",
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
       "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' " + RIM_ORIGIN + "; base-uri 'none'"
