@@ -122,6 +122,7 @@ export default { async fetch(request, env) {
   if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.0", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
   if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
   if (url.pathname === "/auth/start" && request.method === "GET") {
+    try {
     if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
     const bytes = crypto.getRandomValues(new Uint8Array(48));
     const verifier = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
