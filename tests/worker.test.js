@@ -22,6 +22,16 @@ test('root serves the RIN application', async () => {
   assert.match(await r.text(), /Войти через RIM ID/);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors/);
 });
+test('RIN UI exposes a local Markdown conversation export without changing generation APIs', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(html, /id="exportChat"/);
+  assert.match(html, /function exportChat\(\)/);
+  assert.match(html, /text\/markdown;charset=utf-8/);
+  assert.match(html, /link\.download=safe\+'\.md'/);
+});
+
 test('model catalog contains the default model', async () => {
   const r = await worker.fetch(new Request('https://rin.test/api/models'), {});
   const d = await r.json();
