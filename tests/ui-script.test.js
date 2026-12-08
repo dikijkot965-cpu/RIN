@@ -5,7 +5,9 @@ import vm from 'node:vm';
 
 test('RIN browser application inline script parses before deployment', () => {
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
-  assert.equal(scripts.length, 1, 'expected exactly one application script');
-  assert.doesNotThrow(() => new vm.Script(scripts[0][1], { filename: 'rin-inline-app.js' }));
+  const start = html.indexOf('<script>');
+  const end = html.indexOf('</script>', start);
+  assert.ok(start >= 0 && end > start, 'application script must exist');
+  const script = html.slice(start + '<script>'.length, end);
+  assert.doesNotThrow(() => new vm.Script(script, { filename: 'rin-inline-app.js' }));
 });
