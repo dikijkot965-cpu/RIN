@@ -5,6 +5,9 @@ const SUPABASE_URL = "https://xxvcsaomkyknudoaixbs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8uEQ0o-7uF66sPZi8EVp5g_SDHXXJx0";
 const RIN_API = SUPABASE_URL + "/functions/v1/rim-rin";
 const RIM_ORIGIN = "https://rim.dikijkot965.workers.dev";
+const RIM_ID = SUPABASE_URL + "/functions/v1/rim-id";
+const RIM_ID_CLIENT_ID = "9f7b1d5e-5c24-4c6b-8f7a-3d2e1a0b9c8d";
+const RIM_ID_REDIRECT = "https://rin-ai.dikijkot965.workers.dev/auth/callback";
 const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extraHeaders }
 });
@@ -19,7 +22,27 @@ async function sessionToken(request, env) {
   if (direct) return direct;
   const id = cookieValue(request, "rin_session");
   if (!id || !env.AUTH_SESSIONS) return null;
-  return await env.AUTH_SESSIONS.get("session:" + id);
+  const raw = await env.AUTH_SESSIONS.get("session:" + id);
+  if (!raw) return null;
+  let record;
+  try { record = JSON.parse(raw); } catch { return raw; }
+  if (record.supabase_access_token) return record.supabase_access_token;
+  if (!record.rim_id_access_token) return null;
+  if (Number(record.expires_at || 0) > Date.now() + 60000) return record.rim_id_access_token;
+  if (!record.rim_id_refresh_token) return null;
+  const refreshed = await fetch(RIM_ID + "/token", {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: SUPABASE_KEY },
+    body: JSON.stringify({ grant_type: "refresh_token", client_id: RIM_ID_CLIENT_ID, refresh_token: record.rim_id_refresh_token })
+  });
+  if (!refreshed.ok) return null;
+  const next = await refreshed.json().catch(() => ({}));
+  if (!next.access_token || !next.refresh_token) return null;
+  record.rim_id_access_token = next.access_token;
+  record.rim_id_refresh_token = next.refresh_token;
+  record.expires_at = Date.now() + Number(next.expires_in || 3600) * 1000;
+  await env.AUTH_SESSIONS.put("session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
+  return record.rim_id_access_token;
 }
 async function validateSupabaseToken(token) {
   const response = await fetch(SUPABASE_URL + "/auth/v1/user", {
@@ -98,6 +121,58 @@ export default { async fetch(request, env) {
   }
   if (url.pathname === "/api/health") return json({ ok: true, app: "RIN", version: "0.2.0", model: MODEL_DEFAULT, provider: "Cloudflare Workers AI" });
   if (url.pathname === "/api/models") return json({ default: MODEL_DEFAULT, models: [...MODELS].map(id => ({ id })) });
+  if (url.pathname === "/auth/start" && request.method === "GET") {
+    if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
+    const bytes = crypto.getRandomValues(new Uint8Array(48));
+    const verifier = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const state = crypto.randomUUID();
+    await env.AUTH_SESSIONS.put("oauth:" + state, JSON.stringify({ verifier }), { expirationTtl: 600 });
+    const authUrl = new URL(RIM_ORIGIN + "/");
+    authUrl.searchParams.set("rin_oauth_start", "1");
+    authUrl.searchParams.set("state", state);
+    authUrl.searchParams.set("challenge", challenge);
+    authUrl.searchParams.set("redirect_uri", RIM_ID_REDIRECT);
+    return json({ auth_url: authUrl.toString() });
+  }
+  if (url.pathname === "/auth/callback" && request.method === "GET") {
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    if (!code || !state || !env.AUTH_SESSIONS) return json({ error: "invalid_oauth_callback" }, 400);
+    const stateRaw = await env.AUTH_SESSIONS.get("oauth:" + state);
+    if (!stateRaw) return json({ error: "oauth_state_expired" }, 400);
+    const { verifier } = JSON.parse(stateRaw);
+    const tokenResponse = await fetch(RIM_ID + "/token", {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: SUPABASE_KEY },
+      body: JSON.stringify({ grant_type: "authorization_code", client_id: RIM_ID_CLIENT_ID, redirect_uri: RIM_ID_REDIRECT, code, code_verifier: verifier })
+    });
+    const tokenSet = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokenSet.access_token || !tokenSet.refresh_token) {
+      return json({ error: "rim_id_token_exchange_failed", detail: tokenSet.error || "invalid_token_response" }, 401);
+    }
+    const userInfoResponse = await fetch(RIM_ID + "/userinfo", {
+      headers: { apikey: SUPABASE_KEY, authorization: "Bearer " + tokenSet.access_token }
+    });
+    const userInfo = await userInfoResponse.json().catch(() => ({}));
+    if (!userInfoResponse.ok || !userInfo.sub || userInfo.sub !== tokenSet.user_id) return json({ error: "rim_id_userinfo_failed" }, 401);
+    const id = crypto.randomUUID();
+    const record = {
+      rim_id_access_token: tokenSet.access_token,
+      rim_id_refresh_token: tokenSet.refresh_token,
+      user_id: userInfo.sub,
+      expires_at: Date.now() + Number(tokenSet.expires_in || 3600) * 1000
+    };
+    await env.AUTH_SESSIONS.put("session:" + id, JSON.stringify(record), { expirationTtl: 2592000 });
+    await env.AUTH_SESSIONS.delete("oauth:" + state);
+    const html = `<!doctype html><meta charset="utf-8"><title>RIN — вход выполнен</title><p>RIM ID подтверждён. Возвращаемся в РИН…</p><script>if(window.opener){window.opener.postMessage({type:"RIN_OAUTH_COMPLETE"},${JSON.stringify(url.origin)});window.close()}else{location.replace("/")}</script>`;
+    return new Response(html, { headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "set-cookie": "rin_session=" + encodeURIComponent(id) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000"
+    }});
+  }
   if (url.pathname === "/api/auth/session" && request.method === "POST") {
     if (!env.AUTH_SESSIONS) return json({ error: "RIN session storage is not configured" }, 503);
     let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
