@@ -8,7 +8,7 @@ RIN — отдельное AI-приложение на Cloudflare Workers AI, �
 
 - Cloudflare Worker — UI, API gateway и inference.
 - Cloudflare Workers AI — генерация ответов.
-- Cloudflare KV — сессии сайта и best-effort IP rate limit.
+- Cloudflare KV — PKCE verifier, standalone RIM ID access/refresh tokens и best-effort IP rate limit. Supabase JWT встроенного режима в KV не сохраняется.
 - Supabase Edge Function `rim-rin` — проверка RIM-сессии, пользовательские настройки, история, квоты и контроль доступа.
 - Supabase — серверные диалоги, сообщения, пользовательские настройки, суточные счётчики.
 - RIM bridge — передача Supabase access token из RIM в RIN через `postMessage` с проверкой точного origin. Встроенный токен остаётся только в памяти iframe и передаётся в `Authorization`; Worker не записывает его в KV.
@@ -55,10 +55,10 @@ npm run build
 
 ## Ограничения и безопасность
 
-- RIN v0.2.1 source update is in `main`; Worker `rin-ai` обновлён, `AUTH_SESSIONS` подключён, `rim-rin` Edge Function развёрнута. CI проходит. Health endpoint и создание PKCE challenge проверены в production; авторизованный вход пользователя ещё нужно проверить из его RIM-сессии.
+- Исходный код RIN 0.2.1 обновлён в `main`. Production Worker `rin-ai` остаётся на ранее опубликованной версии 7: этот commit не деплоит Worker. `AUTH_SESSIONS` и `rim-rin` Edge Function уже подключены; health endpoint и PKCE challenge проверялись ранее. Авторизованный вход необходимо проверять отдельно после ручного деплоя.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату должен быть явно включён каждым его участником. RIN не читает сообщения до выполнения этого условия.
-- Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и не записывается в KV. Старый `POST /api/auth/session` возвращает `410 Gone`. Отдельный PKCE/OIDC flow RIM ID для standalone-входа сохраняет собственные access/refresh tokens в KV для обновления сессии.
+- Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID по-прежнему хранит RIM ID access/refresh tokens в KV — шифрование этих отдельных credentials остаётся самостоятельной задачей.
 - Серверные диалоги отделены от переписок RIM.
 - Бесплатная квота Workers AI остаётся ограниченной; лимиты RIN не увеличивают квоту Cloudflare.
 

@@ -26,8 +26,8 @@ test('root serves the RIN application', async () => {
 test('embedded auth keeps the Supabase bearer in iframe memory instead of posting it for KV persistence', async () => {
   const r = await worker.fetch(new Request('https://rin.test/'), {});
   const html = await r.text();
-  assert.match(html, /async function acceptToken\\(token\\)\\{state\\.token=token;await bootstrap\\(\\);\\}/);
-  assert.doesNotMatch(html, /post\\(['"]\\/api\\/auth\\/session/);
+  assert.ok(html.includes('async function acceptToken(token){state.token=token;await bootstrap();}'));
+  assert.equal(html.includes("post('/api/auth/session'"), false);
 });
 test('RIN UI exposes a local Markdown conversation export without changing generation APIs', async () => {
   const r = await worker.fetch(new Request('https://rin.test/'), {});
