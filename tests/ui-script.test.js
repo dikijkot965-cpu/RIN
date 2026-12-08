@@ -9,5 +9,8 @@ test('RIN browser application inline script parses before deployment', () => {
   const end = html.indexOf('</script>', start);
   assert.ok(start >= 0 && end > start, 'application script must exist');
   const script = html.slice(start + '<script>'.length, end);
-  assert.doesNotThrow(() => new vm.Script(script, { filename: 'rin-inline-app.js' }));
+  let syntaxError = null;
+  try { new vm.Script(script, { filename: 'rin-inline-app.js' }); }
+  catch (error) { syntaxError = error; }
+  assert.equal(syntaxError, null, syntaxError?.stack || 'inline application script has invalid syntax');
 });
