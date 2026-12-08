@@ -126,7 +126,7 @@ export default { async fetch(request, env) {
     const bytes = crypto.getRandomValues(new Uint8Array(48));
     const verifier = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const state = crypto.randomUUID();
     await env.AUTH_SESSIONS.put("oauth:" + state, JSON.stringify({ verifier }), { expirationTtl: 600 });
     const authUrl = new URL(RIM_ORIGIN + "/");
