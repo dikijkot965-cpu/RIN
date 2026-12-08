@@ -33,6 +33,17 @@ test('RIN UI exposes a local Markdown conversation export without changing gener
   assert.match(html, /\.top-title\{flex:1 1 100%;font-size:12px\}/);
 });
 
+test('RIN assistant messages expose a safe per-message copy action', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(html, /function copyMessage\(content,button\)/);
+  assert.match(html, /navigator\.clipboard\.writeText\(content\)/);
+  assert.match(html, /className='msg-actions'/);
+  assert.match(html, /copy\.textContent='Копировать'/);
+  assert.match(html, /copy\.onclick=\(\)=>copyMessage/);
+});
+
 test('model catalog contains the default model', async () => {
   const r = await worker.fetch(new Request('https://rin.test/api/models'), {});
   const d = await r.json();
