@@ -87,7 +87,8 @@ test('RIM ID OAuth start creates a short-lived PKCE verifier and S256 challenge'
   const d = await r.json();
   assert.equal(r.status, 200);
   const auth = new URL(d.auth_url);
-  assert.equal(auth.origin, 'https://rim.dikijkot965.workers.dev');
+  assert.equal(auth.origin, 'https://dikijkot965-cpu.github.io');
+  assert.equal(auth.pathname, '/Rim/');
   assert.equal(auth.searchParams.get('rin_oauth_start'), '1');
   assert.match(auth.searchParams.get('state'), /^[0-9a-f-]{36}$/i);
   assert.match(auth.searchParams.get('challenge'), /^[A-Za-z0-9_-]{43}$/);
