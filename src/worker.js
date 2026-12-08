@@ -4,7 +4,8 @@ const HTML = __RIN_HTML__;
 const SUPABASE_URL = "https://xxvcsaomkyknudoaixbs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8uEQ0o-7uF66sPZi8EVp5g_SDHXXJx0";
 const RIN_API = SUPABASE_URL + "/functions/v1/rim-rin";
-const RIM_ORIGIN = "https://rim.dikijkot965.workers.dev";
+const RIM_ORIGIN = "https://dikijkot965-cpu.github.io";
+const RIM_URL = RIM_ORIGIN + "/Rim/";
 const RIM_ID = SUPABASE_URL + "/functions/v1/rim-id";
 const RIM_ID_CLIENT_ID = "9f7b1d5e-5c24-4c6b-8f7a-3d2e1a0b9c8d";
 const RIM_ID_REDIRECT = "https://rin-ai.dikijkot965.workers.dev/auth/callback";
@@ -130,7 +131,7 @@ export default { async fetch(request, env) {
     const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const state = crypto.randomUUID();
     await env.AUTH_SESSIONS.put("oauth:" + state, JSON.stringify({ verifier }), { expirationTtl: 600 });
-    const authUrl = new URL(RIM_ORIGIN + "/");
+    const authUrl = new URL(RIM_URL);
     authUrl.searchParams.set("rin_oauth_start", "1");
     authUrl.searchParams.set("state", state);
     authUrl.searchParams.set("challenge", challenge);
