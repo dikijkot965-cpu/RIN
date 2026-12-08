@@ -117,7 +117,7 @@ test('RIM ID OAuth callback exchanges the one-time code and sets an HttpOnly ses
     assert.match(body, /RIN_OAUTH_COMPLETE/);
     assert.equal(requests[0].body.grant_type, 'authorization_code');
     assert.equal(requests[0].body.code_verifier, 'a'.repeat(96));
-    assert.equal(requests[1].body, undefined);
+    assert.equal(requests[1].headers.authorization, 'Bearer rim-access');
     assert.equal(await kv.get('oauth:test-state'), null);
     const cookie = r.headers.get('set-cookie').match(/rin_session=([^;]+)/)[1];
     const session = JSON.parse(await kv.get('session:' + decodeURIComponent(cookie)));
