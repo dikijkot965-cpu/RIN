@@ -30,7 +30,7 @@ test('RIN UI exposes a local Markdown conversation export without changing gener
   assert.match(html, /function exportChat\(\)/);
   assert.match(html, /text\/markdown;charset=utf-8/);
   assert.match(html, /link\.download=safe\+'\.md'/);
-  assert.match(html, /\.top-title\{flex:1 1 100%\}/);
+  assert.match(html, /\.top-title\{flex:1 1 100%;font-size:12px\}/);
 });
 
 test('model catalog contains the default model', async () => {
