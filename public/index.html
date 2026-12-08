@@ -11,7 +11,7 @@
 <div class="modal-back hidden" id="modalBack"><section class="modal" id="modal"></section></div><div class="toast hidden" id="toast"></div>
 <script>
 (()=>{'use strict';
-const RIM_ORIGIN='https://rim.dikijkot965.workers.dev',RIM_URL=RIM_ORIGIN+'/?rin_popup=1';
+const RIM_ORIGIN='https://dikijkot965-cpu.github.io',RIM_URL=RIM_ORIGIN+'/Rim/?rin_popup=1';
 const $=id=>document.getElementById(id);const state={token:null,user:null,settings:null,policy:null,mode:'browser',chats:[],activeId:null,messages:[],busy:false,quota:null,embedded:new URLSearchParams(location.search).get('embedded')==='1',loginPopup:null};
 const localKey=()=> 'rin.chats.v2:'+String(state.user?.id||'anonymous');
 function toast(text){const el=$('toast');el.textContent=text;el.classList.remove('hidden');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.add('hidden'),3200)}
