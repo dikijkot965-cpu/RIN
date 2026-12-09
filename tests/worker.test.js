@@ -269,6 +269,22 @@ test('legacy plaintext RIM ID sessions remain readable and are encrypted on refr
   assert.equal(calls[1].headers.authorization, 'Bearer new-access');
 });
 
+test('RIN UI exposes immutable imperial identity controls, timestamps, forwarding and response feedback', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(html, /Манера РИН/);
+  assert.match(html, /Резкость/);
+  assert.match(html, /Теплота/);
+  assert.match(html, /Ирония/);
+  assert.match(html, /formatStamp/);
+  assert.match(html, /assistant-time/);
+  assert.match(html, /user-time/);
+  assert.match(html, /RIN_FORWARD_REQUEST/);
+  assert.match(html, /feedback_submit/);
+  assert.match(html, /admin_list_feedback/);
+  assert.match(html, /Основа личности неизменна/);
+});
 test('404', async () => {
   const r = await worker.fetch(new Request('https://rin.test/404'), {});
   assert.equal(r.status, 404);
