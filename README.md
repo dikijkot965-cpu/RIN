@@ -93,7 +93,7 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Исходный код RIN 0.2.2 обновлён в `main`. Production Worker `rin-ai` остаётся на ранее опубликованной версии 7: этот commit не деплоит Worker. Перед деплоем обязательно задать secret ``RIN_SESSION_ENCRYPTION_KEY`` (минимум 32 случайных символа) через Cloudflare Worker Secrets. `AUTH_SESSIONS` и `rim-rin` Edge Function уже подключены; health endpoint и PKCE challenge проверялись ранее. Авторизованный вход необходимо проверять отдельно после ручного деплоя.
+- Production Worker `rin-ai` обновлён до версии 0.3.1 и отвечает на `/api/health`. Supabase Edge Function `rim-rin` развернута как version 5. Миграции для RIN worker trigger runtime, настроек речи и обратной связи применены. Реальный авторизованный пользовательский сценарий и отправка сообщений в живой RIM-аккаунт требуют отдельного интерактивного smoke-теста.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату должен быть явно включён каждым его участником. RIN не читает сообщения до выполнения этого условия.
 - Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID хранит access/refresh tokens и PKCE verifier в AES-256-GCM envelopes с HKDF-derived key и per-record AAD. Старые plaintext records остаются читаемыми до истечения TTL; после refresh они записываются уже в зашифрованном виде.
