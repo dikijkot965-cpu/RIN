@@ -283,6 +283,9 @@ test('RIN UI exposes immutable imperial identity controls, timestamps, forwardin
   assert.match(html, /RIN_FORWARD_REQUEST/);
   assert.match(html, /feedback_submit/);
   assert.match(html, /admin_list_feedback/);
+  assert.match(html, /Оценка сохранена только в этом браузере/);
+  assert.match(html, /storage_mode:'server'/);
+  assert.doesNotMatch(html, /response_excerpt:String\(content/);
   assert.match(html, /Основа личности неизменна/);
 });
 test('one-user chat analysis sends only the authenticated own-analysis request to RIM', async () => {
