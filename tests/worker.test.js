@@ -285,6 +285,43 @@ test('RIN UI exposes immutable imperial identity controls, timestamps, forwardin
   assert.match(html, /admin_list_feedback/);
   assert.match(html, /Основа личности неизменна/);
 });
+test('one-user chat analysis sends only the authenticated own-analysis request to RIM', async () => {
+  const calls = [];
+  await withFetch(async (url, init) => {
+    const body = JSON.parse(init.body || '{}');
+    calls.push({ url: String(url), body });
+    if (body.action === 'prepare_generation') {
+      assert.equal(body.source, 'own_analysis');
+      assert.equal(body.storage_mode, 'server');
+      assert.equal(body.conversation_id, 'conversation-123');
+      assert.equal(body.message, undefined);
+      assert.equal(body.messages, undefined);
+      return new Response(JSON.stringify({ ok: true, result: {
+        messages: [{ role: 'system', content: 'RIN identity' }, { role: 'user', content: 'Analyze only my messages' }],
+        quota: { used: 1, limit: 10 }, storage_mode: 'server', source: 'own_analysis'
+      }}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    assert.equal(body.action, 'complete_generation');
+    assert.equal(body.source, 'own_analysis');
+    return new Response(JSON.stringify({ ok: true, result: { saved: false } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/api/analyze-own-messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer rim-user-token' },
+      body: JSON.stringify({ conversation_id: 'conversation-123' })
+    }), { AI: { run: async (_model, input) => {
+      assert.equal(input.messages.length, 2);
+      return { response: 'Анализ только ваших сообщений.' };
+    }}});
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(d.response, 'Анализ только ваших сообщений.');
+    assert.equal(calls.length, 2);
+  });
+});
+
 test('404', async () => {
   const r = await worker.fetch(new Request('https://rin.test/404'), {});
   assert.equal(r.status, 404);
