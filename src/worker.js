@@ -269,6 +269,26 @@ export default { async fetch(request, env) {
     const data = await response.json().catch(() => ({}));
     return json(data, response.status);
   }
+  if (url.pathname === "/api/analyze-own-messages" && request.method === "POST") {
+    const auth = await authenticate(request, env);
+    if (!auth) return json({ error: "login_required" }, 401);
+    let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!body || typeof body.conversation_id !== "string" || !body.conversation_id) return json({ error: "conversation_required" }, 400);
+    try {
+      if (env.RATE_LIMIT) {
+        const key = "rin-own-analysis:" + new Date().toISOString().slice(0, 10) + ":" + await ipKey(request);
+        const count = Number(await env.RATE_LIMIT.get(key) || 0);
+        if (count >= 40) return json({ error: "analysis_rate_limit_reached" }, 429);
+        await env.RATE_LIMIT.put(key, String(count + 1), { expirationTtl: 86400 });
+      }
+      return await infer(request, env, {
+        storage_mode: "server", source: "own_analysis",
+        conversation_id: body.conversation_id, max_tokens: 1200
+      }, auth.token);
+    } catch (error) {
+      return json({ error: "own_message_analysis_failed", detail: String(error?.message || error).slice(0, 300) }, 502);
+    }
+  }
   if (url.pathname === "/api/chat" && request.method === "POST") {
     const auth = await authenticate(request, env);
     if (!auth) return json({ error: "login_required" }, 401);
