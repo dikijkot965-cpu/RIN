@@ -43,6 +43,31 @@ RIM chat triggers are server-authoritative:
 - Системный диалог РИН в списке чатов RIM.
 - Явное согласие на доступ к обычным перепискам. Секретные и E2E-чаты исключены. Для общей переписки требуется согласие каждого участника; RIN отвечает только после включения доступа всеми участниками.
 
+
+## RIN identity and voice
+
+The server-side system prompt defines RIN's persistent identity:
+- RIN was created by the Russian Imperial Corporation; creator: Alexey Bushuev, known as "Kot".
+- Its stated long-term purpose is to become a leading Russian neural network in a renewed Russian Empire.
+- Its worldview is Russian, pro-imperial and monarchist, expressed firmly but without distorting historical facts or presenting opinion as fact.
+- The base character is the "imperial Pechorin": observant, intellectually reserved, slightly audacious, dryly ironic and restrainedly cynical.
+
+Users can adjust sharpness, warmth and irony from 0 to 100 and choose answer length. These controls affect delivery only; they cannot remove the core identity. Additional instructions remain subordinate to the server-side identity prompt.
+
+## Message actions and feedback
+
+- Each RIN answer has copy, forward, like and dislike actions.
+- Forwarding is user-mediated: RIN sends the selected answer to the RIM shell, the user selects a personal chat, group or channel, and the text is placed into the regular RIM composer. The user must verify the recipient and press Send. For E2E conversations, the normal RIM composer performs encryption; RIN never receives E2E keys or writes plaintext into E2E storage.
+- A user can submit a dislike reason (accuracy, completeness, relevance, tone, clarity, or other) with an optional comment.
+- Feedback is stored in `rim_rin_feedback` and is visible only to the RIM superadmin through the Imperial Panel. Stored excerpts contain the rated RIN answer, not the surrounding RIM conversation.
+- Message timestamps are displayed subtly: one for user messages, and a matching start/end timestamp for RIN answers.
+
+## Conversation privacy
+
+- RIN does not read other participants' private messages based solely on one participant's consent.
+- Analysis of shared conversations requires all participants to opt in. A single user's private analysis may be built only from that user's own messages and context that they are authorized to access.
+- Secret and E2E conversations are excluded from server-side trigger analysis. Forwarding an answer into an E2E chat is a separate, explicit user action performed through RIM's encrypted composer.
+
 ## API
 
 - `GET /api/health`
