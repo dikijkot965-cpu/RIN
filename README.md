@@ -10,12 +10,14 @@ When RIN is opened from inside RIM, it uses the authenticated RIM Supabase sessi
 
 Standalone RIN access remains available through the RIM ID authorization-code flow with PKCE S256. That flow is separate from the embedded RIM experience.
 
-RIM chat triggers are server-authoritative:
-- The dedicated direct RIN chat responds to the user's messages.
-- Ordinary direct/group chats require the user's explicit read, write and trigger permissions, and every other non-RIN participant must grant all three permissions too.
-- Channels, secret conversations, E2E conversations, and encrypted message rows are excluded.
-- The bridge forwards only a message ID to the Edge Function. The Edge Function checks permissions before reading message text; the database rechecks consent and the processing lease before loading up to 20 recent plaintext messages and again before committing the reply.
-- Trigger claims are idempotent and internal Worker tokens are short-lived, hashed at rest, and limited to the prepare/complete generation pair.
+RIM conversation access is explicit and on-demand:
+- The dedicated direct RIN chat can respond to messages sent directly to RIN.
+- Shared direct/group conversations are never analyzed by background realtime triggers. The bridge subscribes only to the dedicated direct RIN chat.
+- A user can grant RIN read access to an ordinary conversation. That permission is read-only: it does not enable automatic replies, background analysis, or message writes.
+- Full shared-conversation analysis starts only after the user presses «Анализировать переписку» and every human participant has granted read access. The Edge Function rechecks membership, consent, and conversation protection before fetching message bodies.
+- A separate «Мои сообщения» action analyzes only messages authored by the requesting user and does not fetch other participants' message bodies.
+- Channels, secret conversations, E2E conversations, and encrypted message rows are excluded from shared analysis.
+- Trigger claims remain idempotent for the dedicated direct RIN conversation; internal Worker tokens are short-lived, hashed at rest, and limited to the prepare/complete generation pair.
 
 ## Архитектура
 
@@ -68,10 +70,12 @@ Users can adjust sharpness, warmth and irony from 0 to 100 and choose answer len
 ## Conversation privacy
 
 - RIN does not read other participants' private messages based solely on one participant's consent.
-- Analysis of shared conversations requires all participants to opt in. A single user's private analysis may be built only from that user's own messages and context that they are authorized to access.
-- Secret and E2E conversations are excluded from server-side trigger analysis. Forwarding an answer into an E2E chat is a separate, explicit user action performed through RIM's encrypted composer.
+- Full shared-conversation analysis is performed only after an explicit user request and requires read consent from every participant. The read permission does not authorize background processing. A single-user analysis endpoint fetches only the requesting user's own messages.
+- Secret and E2E conversations are excluded from server-side shared analysis. Forwarding an answer into an E2E chat is a separate, explicit user action performed through RIM's encrypted composer.
 
 ## API
+
+- `POST /api/analyze-shared-messages` — explicit, consent-checked analysis of a shared RIM conversation.
 
 - `GET /api/health`
 - `GET /api/models`
