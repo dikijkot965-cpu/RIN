@@ -376,3 +376,40 @@ test('each history item exposes an explicit delete action', async () => {
   assert.match(html, /className='history-delete'/);
   assert.match(html, /async function deleteChat\(/);
 });
+
+
+test('shared-chat analysis is invoked only through an explicit authenticated request', async () => {
+  const calls = [];
+  await withFetch(async (url, init) => {
+    const body = JSON.parse(init.body || '{}');
+    calls.push({ url: String(url), body });
+    if (body.action === 'prepare_generation') {
+      assert.equal(body.source, 'shared_analysis');
+      assert.equal(body.storage_mode, 'server');
+      assert.equal(body.conversation_id, 'shared-chat-1');
+      assert.equal(body.message, 'Summarize unresolved decisions');
+      return new Response(JSON.stringify({ ok: true, result: {
+        messages: [{ role: 'system', content: 'RIN identity' }, { role: 'user', content: 'Consented transcript' }],
+        quota: { used: 2, limit: 10 }, storage_mode: 'server', source: 'shared_analysis'
+      }}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    assert.equal(body.action, 'complete_generation');
+    assert.equal(body.source, 'shared_analysis');
+    return new Response(JSON.stringify({ ok: true, result: { saved: false } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  }, async () => {
+    const r = await worker.fetch(new Request('https://rin.test/api/analyze-shared-messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer rim-user-token' },
+      body: JSON.stringify({ conversation_id: 'shared-chat-1', prompt: 'Summarize unresolved decisions' })
+    }), { AI: { run: async (_model, input) => {
+      assert.equal(input.messages.length, 2);
+      return { response: 'Сводка нерешённых решений.' };
+    }}});
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(d.response, 'Сводка нерешённых решений.');
+    assert.equal(calls.length, 2);
+  });
+});
