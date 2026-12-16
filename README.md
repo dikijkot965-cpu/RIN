@@ -14,7 +14,7 @@ RIM conversation access is explicit and on-demand:
 - The dedicated direct RIN chat can respond to messages sent directly to RIN.
 - Shared direct/group conversations are never analyzed by background realtime triggers. The bridge subscribes only to the dedicated direct RIN chat.
 - A user can grant RIN read access to an ordinary conversation. That permission is read-only: it does not enable automatic replies, background analysis, or message writes.
-- Full shared-conversation analysis starts only after the user presses «Анализировать переписку» and every human participant has granted read access. The Edge Function rechecks membership, consent, and conversation protection before fetching message bodies.
+- Full shared-conversation analysis starts only after the user presses «Анализировать переписку» and has enabled read access for that conversation. No separate consent from other participants is required. The Edge Function rechecks the requesting user's membership, own access setting, and conversation protection before fetching message bodies.
 - A separate «Мои сообщения» action analyzes only messages authored by the requesting user and does not fetch other participants' message bodies.
 - Channels, secret conversations, E2E conversations, and encrypted message rows are excluded from shared analysis.
 - Trigger claims remain idempotent for the dedicated direct RIN conversation; internal Worker tokens are short-lived, hashed at rest, and limited to the prepare/complete generation pair.
@@ -69,13 +69,13 @@ Users can adjust sharpness, warmth and irony from 0 to 100 and choose answer len
 
 ## Conversation privacy
 
-- RIN does not read other participants' private messages based solely on one participant's consent.
-- Full shared-conversation analysis is performed only after an explicit user request and requires read consent from every participant. The read permission does not authorize background processing. A single-user analysis endpoint fetches only the requesting user's own messages.
+- For ordinary non-secret chats, RIN may process messages visible to the requesting user after that user explicitly enables access and requests an analysis. Other participants do not need to grant separate consent. This is not a background surveillance feature.
+- Full shared-conversation analysis is performed only after an explicit user request and the requesting user's own read permission. Other participants' consent is not a prerequisite. The read permission does not authorize background processing. A single-user analysis endpoint fetches only the requesting user's own messages.
 - Secret and E2E conversations are excluded from server-side shared analysis. Forwarding an answer into an E2E chat is a separate, explicit user action performed through RIM's encrypted composer.
 
 ## API
 
-- `POST /api/analyze-shared-messages` — explicit, consent-checked analysis of a shared RIM conversation.
+- `POST /api/analyze-shared-messages` — explicit, requester-authorized analysis of a shared RIM conversation.
 
 - `GET /api/health`
 - `GET /api/models`
