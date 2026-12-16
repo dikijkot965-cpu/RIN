@@ -345,3 +345,34 @@ test('embedded root response hides RIM ID login server-side and disables stale H
   assert.match(standaloneHtml, /id="login" style=/);
   assert.doesNotMatch(standaloneHtml, /id="login" hidden/);
 });
+
+
+test('mobile history drawer closes from backdrop and swipe, and chat scroll has a two-way jump control', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(html, /id="historyBackdrop"/);
+  assert.match(html, /function closeHistory\(\)/);
+  assert.match(html, /historyPanel\?\.addEventListener\('touchend'/);
+  assert.match(html, /id="jumpButton"/);
+  assert.match(html, /function updateJumpButton\(\)/);
+  assert.match(html, /Перейти к последнему сообщению/);
+});
+test('RIN hides the generic disclaimer and provides versioned editing for both user and assistant messages', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(html, /РИН может ошибаться/);
+  assert.match(html, /async function editMessage\(/);
+  assert.match(html, /async function showMessageVersions\(/);
+  assert.match(html, /async function restoreMessageVersion\(/);
+  assert.match(html, /message_versions/);
+  assert.match(html, /restore_message_version/);
+  assert.match(html, /id="messageVersionList"/);
+});
+test('each history item exposes an explicit delete action', async () => {
+  const r = await worker.fetch(new Request('https://rin.test/'), {});
+  const html = await r.text();
+  assert.match(html, /className='history-delete'/);
+  assert.match(html, /async function deleteChat\(/);
+});
