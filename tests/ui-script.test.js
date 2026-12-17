@@ -36,4 +36,7 @@ test('RIN keeps long server conversations navigable and version history availabl
   assert.match(html, /chat\.messages\.slice\(-32\)/);
   assert.match(html, /const chatId=state\.activeId/);
   assert.match(html, /if\(state\.activeId===chatId\)state\.messages=chat\.messages/);
+  assert.match(html, /state\.scrollToBottomOnRender=true/);
+  assert.match(html, /const stickToBottom=state\.scrollToBottomOnRender\|\|sc\.scrollHeight-sc\.scrollTop-sc\.clientHeight<180/);
+  assert.match(html, /if\(stickToBottom\)sc\.scrollTop=sc\.scrollHeight/);
 });
