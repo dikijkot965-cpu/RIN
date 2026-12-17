@@ -104,7 +104,7 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Production Cloudflare Worker `rin-ai` обновлён и опубликован; сохранены AI, KV и secret bindings. Supabase Edge Function `rim-rin` активна, версия 14. Миграции для серверной истории редакций и realtime-контекста применены. Полный интерактивный smoke-тест с реальным авторизованным RIM-пользователем ещё требуется.
+- Production Cloudflare Worker `rin-ai` обновлён и опубликован; сохранены AI, KV и secret bindings. Supabase Edge Function `rim-rin` активна, версия 16. Миграции для серверной истории редакций и realtime-контекста применены. Полный интерактивный smoke-тест с реальным авторизованным RIM-пользователем ещё требуется.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату включается самим пользователем для своего аккаунта. Отдельное разрешение других участников не запрашивается. Фоновый режим работает только при активном соединении RIM; после закрытия приложения новые сообщения не захватываются.
 - Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID хранит access/refresh tokens и PKCE verifier в AES-256-GCM envelopes с HKDF-derived key и per-record AAD. Старые plaintext records остаются читаемыми до истечения TTL; после refresh они записываются уже в зашифрованном виде.
