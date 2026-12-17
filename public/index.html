@@ -110,8 +110,10 @@ async function send(text){
   if(state.activeId===chatId)render();
   if(state.quota)$('quota').textContent='Сегодня использовано '+state.quota.used+' из '+state.quota.limit+' генераций';
  }catch(e){
-  if(state.activeId===chatId&&pendingTarget)pendingTarget.textContent='Ошибка: '+e.message;
-  else if(!pendingTarget)input.value=text;
+  if(state.activeId===chatId){
+   if(pendingTarget)pendingTarget.textContent='Ошибка: '+e.message;
+   else input.value=text;
+  }
   toast(e.message);
  }finally{
   state.busy=false;
