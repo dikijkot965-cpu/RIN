@@ -63,7 +63,61 @@ function closeHistory(){const side=$('app').querySelector('.side');side?.classLi
 function openHistory(){const side=$('app').querySelector('.side');side?.classList.add('mobile-open');$('historyBackdrop')?.classList.add('active');$('historyBackdrop')?.setAttribute('aria-hidden','false')}
 function toggleHistory(){const side=$('app').querySelector('.side');if(side?.classList.contains('mobile-open'))closeHistory();else openHistory()}
 function updateJumpButton(){const sc=$('scroll'),button=$('jumpButton');if(!sc||!button)return;const max=sc.scrollHeight-sc.clientHeight;if(max<180){button.classList.remove('visible');return}button.classList.add('visible');const nearBottom=max-sc.scrollTop<180;button.textContent=nearBottom?'↑':'↓';button.title=nearBottom?'Перейти к началу':'Перейти к последнему сообщению';button.setAttribute('aria-label',button.title)}
-async function send(text){if(state.busy)return;text=(text||$('input').value).trim();if(!text)return;if(!state.activeId)await createChat(false);const chat=state.chats.find(x=>x.id===state.activeId);state.busy=true;$('send').disabled=true;$('input').value='';if(chat.title==='Новый диалог'){chat.title=text.slice(0,44);if(state.mode==='server')await api('rename_chat',{conversation_id:chat.id,title:chat.title});else saveLocal()}if(state.mode==='browser'){state.messages.push({id:crypto.randomUUID(),role:'user',content:text,created_at:new Date().toISOString()});chat.messages=state.messages.slice();chat.updated_at=new Date().toISOString();saveLocal()}render();const target=addMessage('assistant','РИН формулирует ответ…');try{const body=state.mode==='server'?{storage_mode:'server',conversation_id:chat.id,message:text}:{storage_mode:'browser',messages:state.messages.slice(-32).map(m=>({role:m.role,content:m.content}))};const result=await post('/api/chat',body);if(!result.response)throw Error('Модель вернула пустой ответ');state.quota=result.quota||null;if(state.mode==='browser'){state.messages.push({id:crypto.randomUUID(),role:'assistant',content:result.response,created_at:new Date().toISOString()});chat.messages=state.messages.slice();saveLocal()}else await loadMessages();render();if(state.quota)$('quota').textContent='Сегодня использовано '+state.quota.used+' из '+state.quota.limit+' генераций';}catch(e){target.textContent='Ошибка: '+e.message;toast(e.message)}finally{state.busy=false;$('send').disabled=!$('input').value.trim();}}
+async function send(text){
+ if(state.busy)return;
+ text=(text||$('input').value).trim();
+ if(!text)return;
+ if(!state.activeId)await createChat(false);
+ const chatId=state.activeId;
+ const chat=state.chats.find(x=>x.id===chatId);
+ if(!chat)return;
+ const input=$('input');
+ state.busy=true;
+ $('send').disabled=true;
+ input.value='';
+ let pendingTarget=null;
+ try{
+  if(chat.title==='Новый диалог'){
+   const nextTitle=text.slice(0,44);
+   if(state.mode==='server')await api('rename_chat',{conversation_id:chat.id,title:nextTitle});
+   chat.title=nextTitle;
+  }
+  if(state.mode==='browser'){
+   if(!Array.isArray(chat.messages))chat.messages=[];
+   chat.messages.push({id:crypto.randomUUID(),role:'user',content:text,created_at:new Date().toISOString()});
+   chat.updated_at=new Date().toISOString();
+   saveLocal();
+   if(state.activeId===chatId)state.messages=chat.messages;
+  }
+  if(state.activeId===chatId){
+   render();
+   pendingTarget=addMessage('assistant','РИН формулирует ответ…');
+  }
+  const body=state.mode==='server'
+   ?{storage_mode:'server',conversation_id:chat.id,message:text}
+   :{storage_mode:'browser',messages:chat.messages.slice(-32).map(m=>({role:m.role,content:m.content}))};
+  const result=await post('/api/chat',body);
+  if(!result.response)throw Error('Модель вернула пустой ответ');
+  state.quota=result.quota||null;
+  if(state.mode==='browser'){
+   chat.messages.push({id:crypto.randomUUID(),role:'assistant',content:result.response,created_at:new Date().toISOString()});
+   chat.updated_at=new Date().toISOString();
+   saveLocal();
+   if(state.activeId===chatId)state.messages=chat.messages;
+  }else if(state.activeId===chatId){
+   await loadMessages();
+  }
+  if(state.activeId===chatId)render();
+  if(state.quota)$('quota').textContent='Сегодня использовано '+state.quota.used+' из '+state.quota.limit+' генераций';
+ }catch(e){
+  if(state.activeId===chatId&&pendingTarget)pendingTarget.textContent='Ошибка: '+e.message;
+  else if(!pendingTarget)input.value=text;
+  toast(e.message);
+ }finally{
+  state.busy=false;
+  $('send').disabled=!input.value.trim();
+ }
+}
 function openModal(html){$('modal').innerHTML=html;$('modalBack').classList.remove('hidden')}
 function closeModal(){$('modalBack').classList.add('hidden');$('modal').replaceChildren()}
 async function openSettings(){const s=state.settings||{},style=s.speech_style||{sharpness:55,warmth:35,irony:60};openModal('<h2>Манера РИН</h2><p class="muted">Основа личности неизменна: российская имперская позиция и сдержанная ирония Печорина. Здесь можно настроить только подачу.</p><div class="field"><label>Резкость · <output id="vSharp">'+(style.sharpness??55)+'</output>/100</label><input id="sSharp" type="range" min="0" max="100" value="'+(style.sharpness??55)+'"></div><div class="field"><label>Теплота · <output id="vWarm">'+(style.warmth??35)+'</output>/100</label><input id="sWarm" type="range" min="0" max="100" value="'+(style.warmth??35)+'"></div><div class="field"><label>Ирония · <output id="vIrony">'+(style.irony??60)+'</output>/100</label><input id="sIrony" type="range" min="0" max="100" value="'+(style.irony??60)+'"></div><div class="field"><label>Длина ответов</label><select id="sLength"><option value="short">Кратко</option><option value="average">Средне</option><option value="above_average">Чуть выше среднего</option><option value="detailed">Подробно</option></select></div><div class="field"><label>Дополнительные инструкции</label><textarea id="sCustom" maxlength="2000" placeholder="Например: чаще приводи исторические примеры, используй таблицы…"></textarea></div><div class="modal-actions"><button class="secondary" id="cancel">Отмена</button><button class="primary" id="saveSettings">Сохранить</button></div>');$('sLength').value=s.response_length||'above_average';$('sCustom').value=s.custom_instructions||'';[['sSharp','vSharp'],['sWarm','vWarm'],['sIrony','vIrony']].forEach(([id,out])=>$(id).oninput=()=>$(out).textContent=$(id).value);$('cancel').onclick=closeModal;$('saveSettings').onclick=async()=>{try{const r=await api('settings_update',{response_length:$('sLength').value,speech_style:{sharpness:Number($('sSharp').value),warmth:Number($('sWarm').value),irony:Number($('sIrony').value)},custom_instructions:$('sCustom').value});state.settings=r.settings;closeModal();toast('Манера РИН обновлена. Основа личности сохранена.')}catch(e){toast(e.message)}}}
