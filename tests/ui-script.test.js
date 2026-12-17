@@ -19,6 +19,7 @@ test('shared chat controls use requester authorization and expose explicit realt
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /chat\.analysis_available===true/);
   assert.match(html, /data-background-chat-id/);
+  assert.match(html, /backgroundAllowed=\['direct','group'\]/);
   assert.match(html, /set_background_read/);
   assert.match(html, /RIN_REFRESH_SUBSCRIPTIONS/);
   assert.match(html, /не запускает автоматический анализ/);
