@@ -14,7 +14,7 @@ RIM conversation access is explicit and on-demand:
 - The dedicated direct RIN chat can respond to messages sent directly to RIN.
 - Shared direct/group conversations are not processed unless the requesting user enables access for that specific chat.
 - Optional background context capture can be enabled separately for up to 20 ordinary chats. While the authenticated RIM client is connected, Realtime sends message IDs to the Edge Function; the function rechecks membership, the requester's own read/background settings and E2E protection before storing plaintext context. Message bodies are never sent through the Realtime callback itself.
-- Background capture stores context for up to 30 days, does not call the model, does not generate replies and does not post messages. Disabling background capture or revoking access deletes that user's cached context for the chat.
+- Background capture stores context for up to 30 days (enforced by an hourly database cleanup job), does not call the model, does not generate replies and does not post messages. Disabling background capture or revoking access deletes that user's cached context for the chat.
 - Separate consent from other participants is not required. The requesting user must explicitly enable access on their own account.
 - Full shared-conversation analysis starts only after the user presses «Анализировать переписку» and has enabled read access for that conversation. No separate consent from other participants is required. The Edge Function rechecks the requesting user's membership, own access setting, and conversation protection before fetching message bodies.
 - A separate «Мои сообщения» action analyzes only messages authored by the requesting user and does not fetch other participants' message bodies.
@@ -104,7 +104,7 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Production Cloudflare Worker `rin-ai` обновлён и опубликован; сохранены AI, KV и secret bindings. Supabase Edge Function `rim-rin` активна, версия 10. Миграции для серверной истории редакций и realtime-контекста применены. Полный интерактивный smoke-тест с реальным авторизованным RIM-пользователем ещё требуется.
+- Production Cloudflare Worker `rin-ai` обновлён и опубликован; сохранены AI, KV и secret bindings. Supabase Edge Function `rim-rin` активна, версия 13. Миграции для серверной истории редакций и realtime-контекста применены. Полный интерактивный smoke-тест с реальным авторизованным RIM-пользователем ещё требуется.
 - RIN не получает доступ к секретным/E2E-перепискам.
 - Доступ к обычному групповому или личному чату включается самим пользователем для своего аккаунта. Отдельное разрешение других участников не запрашивается. Фоновый режим работает только при активном соединении RIM; после закрытия приложения новые сообщения не захватываются.
 - Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID хранит access/refresh tokens и PKCE verifier в AES-256-GCM envelopes с HKDF-derived key и per-record AAD. Старые plaintext records остаются читаемыми до истечения TTL; после refresh они записываются уже в зашифрованном виде.
