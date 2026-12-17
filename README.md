@@ -12,8 +12,10 @@ Standalone RIN access remains available through the RIM ID authorization-code fl
 
 RIM conversation access is explicit and on-demand:
 - The dedicated direct RIN chat can respond to messages sent directly to RIN.
-- Shared direct/group conversations are never analyzed by background realtime triggers. The bridge subscribes only to the dedicated direct RIN chat.
-- A user can grant RIN read access to an ordinary conversation. That permission is read-only: it does not enable automatic replies, background analysis, or message writes.
+- Shared direct/group conversations are not processed unless the requesting user enables access for that specific chat.
+- Optional background context capture can be enabled separately for up to 20 ordinary chats. While the authenticated RIM client is connected, Realtime sends message IDs to the Edge Function; the function rechecks membership, the requester's own read/background settings and E2E protection before storing plaintext context. Message bodies are never sent through the Realtime callback itself.
+- Background capture stores context for up to 30 days, does not call the model, does not generate replies and does not post messages. Disabling background capture or revoking access deletes that user's cached context for the chat.
+- Separate consent from other participants is not required. The requesting user must explicitly enable access on their own account.
 - Full shared-conversation analysis starts only after the user presses «Анализировать переписку» and has enabled read access for that conversation. No separate consent from other participants is required. The Edge Function rechecks the requesting user's membership, own access setting, and conversation protection before fetching message bodies.
 - A separate «Мои сообщения» action analyzes only messages authored by the requesting user and does not fetch other participants' message bodies.
 - Channels, secret conversations, E2E conversations, and encrypted message rows are excluded from shared analysis.
@@ -36,7 +38,7 @@ RIM conversation access is explicit and on-demand:
 
 - RIM ID login handoff для отдельного сайта и встроенного режима.
 - Несколько диалогов, создание, переименование и удаление; удаление доступно прямо из строки истории.
-- Редактирование пользовательских и ответных сообщений с сохранением редакций и восстановлением предыдущей версии (серверный режим требует применения миграции RIM `20261217010000_rim_rin_message_versions.sql`).
+- Редактирование пользовательских и ответных сообщений с сохранением редакций и восстановлением предыдущих версий. Серверные редакции используют production RPC `rim_rin_mutate_message_version`, применённый миграцией `20261217040059_rim_rin_message_versions_atomic_rpc.sql`.
 - Мобильная история закрывается нажатием на затемнение или свайпом; плавающая кнопка переключает переход к последнему сообщению и к началу переписки.
 - Строка ввода отображается без общего дисклеймера под ней.
 - Экспорт текущего диалога в Markdown (`.md`) прямо из браузера; экспорт включает только видимые сообщения пользователя и РИН и не требует серверных прав или дополнительных API.
@@ -46,7 +48,7 @@ RIM conversation access is explicit and on-demand:
 - Стиль по умолчанию: немного нагловатый, ироничный, сдержанно циничный, с оттенком Печорина и заданной монархической оптикой; факты и мнения должны различаться.
 - Базовые квоты: 30 генераций/сутки при браузерном хранении и 10 при серверном; значения меняются суперадминистратором.
 - Системный диалог РИН в списке чатов RIM.
-- Явное согласие на доступ к обычным перепискам. Секретные и E2E-чаты исключены. Для общей переписки требуется согласие каждого участника; RIN отвечает только после включения доступа всеми участниками.
+- Раздельные разрешения на чтение и фоновое сохранение контекста обычных чатов. Достаточно разрешения пользователя, который подключает RIN; разрешение собеседников не требуется. Фоновое чтение не вызывает автоматический анализ или ответы.
 
 
 ## RIN identity and voice
@@ -69,8 +71,10 @@ Users can adjust sharpness, warmth and irony from 0 to 100 and choose answer len
 
 ## Conversation privacy
 
-- For ordinary non-secret chats, RIN may process messages visible to the requesting user after that user explicitly enables access and requests an analysis. Other participants do not need to grant separate consent. This is not a background surveillance feature.
-- Full shared-conversation analysis is performed only after an explicit user request and the requesting user's own read permission. Other participants' consent is not a prerequisite. The read permission does not authorize background processing. A single-user analysis endpoint fetches only the requesting user's own messages.
+- For ordinary non-secret chats, the requesting user may explicitly enable read access without requiring separate consent from other participants.
+- On-demand shared-conversation analysis runs only after a separate user request. A single-user analysis endpoint fetches only messages authored by the requesting user.
+- Optional background context capture is a separate per-chat setting. It stores newly arriving plaintext messages for up to 30 days while RIM is open and connected, and it does not invoke model analysis or send replies. Up to 20 chats can be connected. Turning it off or revoking access deletes the requester's cached context for that chat.
+- The bridge sends only message IDs from Realtime events; the Edge Function verifies membership, consent and encryption state before fetching the message body. Secret and E2E conversations remain excluded.
 - Secret and E2E conversations are excluded from server-side shared analysis. Forwarding an answer into an E2E chat is a separate, explicit user action performed through RIM's encrypted composer.
 
 ## API
@@ -100,9 +104,9 @@ npm run build
 
 ## Ограничения и безопасность
 
-- Production Worker `rin-ai` обновлён до версии 0.3.1 и отвечает на `/api/health`. Supabase Edge Function `rim-rin` развернута как version 5. Миграции для RIN worker trigger runtime, настроек речи и обратной связи применены. Реальный авторизованный пользовательский сценарий и отправка сообщений в живой RIM-аккаунт требуют отдельного интерактивного smoke-теста.
+- Production Cloudflare Worker `rin-ai` обновлён и опубликован; сохранены AI, KV и secret bindings. Supabase Edge Function `rim-rin` активна, версия 10. Миграции для серверной истории редакций и realtime-контекста применены. Полный интерактивный smoke-тест с реальным авторизованным RIM-пользователем ещё требуется.
 - RIN не получает доступ к секретным/E2E-перепискам.
-- Доступ к обычному групповому или личному чату должен быть явно включён каждым его участником. RIN не читает сообщения до выполнения этого условия.
+- Доступ к обычному групповому или личному чату включается самим пользователем для своего аккаунта. Отдельное разрешение других участников не запрашивается. Фоновый режим работает только при активном соединении RIM; после закрытия приложения новые сообщения не захватываются.
 - Встроенный RIM login handoff передаёт Supabase access token через `postMessage` с проверкой origin; токен хранится только в памяти iframe и передаётся в `Authorization`. Старый `POST /api/auth/session` возвращает `410 Gone`; существующие записи старого формата истекают по прежнему KV TTL (12 часов). Standalone PKCE/OIDC flow RIM ID хранит access/refresh tokens и PKCE verifier в AES-256-GCM envelopes с HKDF-derived key и per-record AAD. Старые plaintext records остаются читаемыми до истечения TTL; после refresh они записываются уже в зашифрованном виде.
 - Серверные диалоги отделены от переписок RIM.
 - Бесплатная квота Workers AI остаётся ограниченной; лимиты RIN не увеличивают квоту Cloudflare.
