@@ -32,4 +32,5 @@ test('RIN keeps long server conversations navigable and version history availabl
   assert.match(html, /async function showMessageVersions\(id\)/);
   assert.match(html, /async function restoreMessageVersion\(id,version\)/);
   assert.match(html, /function updateJumpButton\(\)/);
+  assert.match(html, /state\.messages\.slice\(-32\)/);
 });
