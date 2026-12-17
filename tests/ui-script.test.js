@@ -44,3 +44,17 @@ test('RIN keeps long server conversations navigable and version history availabl
   assert.match(html, /scrollTop=oldTop\+\(sc\.scrollHeight-oldHeight\)/);
   assert.match(html, /scrollTop<100\)void loadOlderMessages\(\)/);
 });
+
+test('shared chat access uses a clear permission hierarchy and searchable responsive cards', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /rin-access-stats/);
+  assert.match(html, /rinAccessSearch/);
+  assert.match(html, /rinAccessFilter/);
+  assert.match(html, /data-access-card/);
+  assert.match(html, /Чтение переписки/);
+  assert.match(html, /Фоновый контекст/);
+  assert.match(html, /data-chat-id/);
+  assert.match(html, /data-background-chat-id/);
+  assert.match(html, /Фоновый режим сохраняет новые сообщения, но не запускает автоматический анализ/);
+  assert.match(html, /RIN_REFRESH_SUBSCRIPTIONS/);
+});
