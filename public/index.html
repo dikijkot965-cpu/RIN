@@ -21,6 +21,51 @@
  .side.mobile-open{z-index:30}
  .jump-button{right:14px;bottom:calc(94px + env(safe-area-inset-bottom))}
 }
+
+/* RIN chat permissions: distinct consent layers, responsive cards and clear status hierarchy. */
+.rin-access{display:grid;gap:12px}
+.rin-access-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rin-access-head>div{min-width:0}
+.rin-access-eyebrow{font-size:9px;letter-spacing:.16em;color:var(--gold)}
+.rin-access-head h2{margin:5px 0 6px;font:500 24px/1.15 Georgia}
+.rin-access-head p,.rin-access-note p{margin:0;color:var(--muted);font-size:11px;line-height:1.55}
+.rin-access-mark{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:1px solid #5b472e;border-radius:12px;background:#282119;color:var(--gold2);font-size:20px}
+.rin-access-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rin-access-stats>div{display:grid;gap:3px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#1b1e24}
+.rin-access-stats b{font-size:19px;color:var(--gold2);font-variant-numeric:tabular-nums}
+.rin-access-stats b small{font-size:11px;color:var(--muted)}
+.rin-access-stats span{font-size:10px;color:var(--muted)}
+.rin-access-note{padding:12px;border:1px solid #59462d;border-radius:12px;background:linear-gradient(135deg,#282219,#1b1e24)}
+.rin-access-note b{display:block;margin-bottom:4px;font-size:11px;color:var(--gold2)}
+.rin-access-tools{display:grid;grid-template-columns:minmax(0,1fr) 145px;gap:8px}
+.rin-access-search{display:flex;align-items:center;gap:8px;min-width:0;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#101216;color:var(--muted)}
+.rin-access-search span{font-size:19px}
+.rin-access-search input{width:100%;min-width:0;height:40px;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}
+.rin-access-tools select{min-width:0;border:1px solid var(--line);border-radius:10px;background:#101216;color:var(--text);padding:8px;font-size:11px}
+.rin-access-list{display:grid;gap:9px}
+.rin-access-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:13px;background:#1b1e24}
+.rin-access-card[hidden]{display:none}
+.rin-access-card-head{display:flex;align-items:center;gap:9px;min-width:0}
+.rin-access-chat-icon{display:grid;place-items:center;width:35px;height:35px;flex:0 0 35px;border-radius:11px;background:#28231c;color:var(--gold2);font-size:17px}
+.rin-access-chat-copy{display:grid;gap:3px;min-width:0;flex:1}
+.rin-access-chat-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.rin-access-chat-copy small{color:var(--muted);font-size:10px}
+.rin-access-state{flex:0 0 auto;padding:5px 7px;border:1px solid #454a54;border-radius:20px;color:#a6acb7;font-size:9px}
+.rin-access-state.is-on{border-color:#42634e;background:#1d2b22;color:#9bd3a9}
+.rin-access-permission,.rin-access-background{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #30343d;margin-top:10px}
+.rin-access-permission>div,.rin-access-background>div{display:grid;gap:4px;min-width:0}
+.rin-access-permission b,.rin-access-background b{font-size:11px}
+.rin-access-permission small,.rin-access-background small{font-size:10px;line-height:1.4;color:var(--muted)}
+.rin-access-permission button,.rin-access-background button{flex:0 0 auto;min-width:88px;font-size:10px;padding:8px 10px}
+.rin-access-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.rin-access-actions button{min-width:0;padding:8px;font-size:10px}
+.rin-access-unsupported{margin:4px 0 0;color:var(--muted);font-size:9px}
+.rin-access-footnote{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+.rin-access-empty{padding:24px 14px;border:1px dashed #454a54;border-radius:12px;text-align:center}
+.rin-access-empty>span{display:block;color:var(--gold2);font-size:24px}
+.rin-access-empty b{display:block;margin-top:7px;font-size:12px}
+.rin-access-empty p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:520px){.rin-access-tools{grid-template-columns:minmax(0,1fr)}.rin-access-head h2{font-size:21px}.rin-access-card{padding:10px}.rin-access-state{font-size:8px}.rin-access-permission,.rin-access-background{align-items:flex-start}.rin-access-permission button,.rin-access-background button{min-width:80px}}
 </style></head>
 <body>
 <section class="auth" id="authGate"><div class="auth-card"><div class="brand"><div class="mark">R</div><div><b>RIN</b><small>РУССКАЯ ИМПЕРАТОРСКАЯ НЕЙРОСЕТЬ</small></div></div><h1>Интеллект без<br><span>лишних границ.</span></h1><p class="muted">Войдите через свою учётную запись RIM ID. Отдельная регистрация в RIN не нужна. Ваши диалоги и настройки будут привязаны к аккаунту RIM.</p><button class="primary" id="login" style="width:100%;margin-top:18px">Войти через RIM ID</button><p class="muted" id="authStatus" style="margin-top:12px">Доступ к перепискам RIM по умолчанию выключен.</p></div></section>
@@ -127,7 +172,101 @@ function closeModal(){$('modalBack').classList.add('hidden');$('modal').replaceC
 async function openSettings(){const s=state.settings||{},style=s.speech_style||{sharpness:55,warmth:35,irony:60};openModal('<h2>Манера РИН</h2><p class="muted">Основа личности неизменна: российская имперская позиция и сдержанная ирония Печорина. Здесь можно настроить только подачу.</p><div class="field"><label>Резкость · <output id="vSharp">'+(style.sharpness??55)+'</output>/100</label><input id="sSharp" type="range" min="0" max="100" value="'+(style.sharpness??55)+'"></div><div class="field"><label>Теплота · <output id="vWarm">'+(style.warmth??35)+'</output>/100</label><input id="sWarm" type="range" min="0" max="100" value="'+(style.warmth??35)+'"></div><div class="field"><label>Ирония · <output id="vIrony">'+(style.irony??60)+'</output>/100</label><input id="sIrony" type="range" min="0" max="100" value="'+(style.irony??60)+'"></div><div class="field"><label>Длина ответов</label><select id="sLength"><option value="short">Кратко</option><option value="average">Средне</option><option value="above_average">Чуть выше среднего</option><option value="detailed">Подробно</option></select></div><div class="field"><label>Дополнительные инструкции</label><textarea id="sCustom" maxlength="2000" placeholder="Например: чаще приводи исторические примеры, используй таблицы…"></textarea></div><div class="modal-actions"><button class="secondary" id="cancel">Отмена</button><button class="primary" id="saveSettings">Сохранить</button></div>');$('sLength').value=s.response_length||'above_average';$('sCustom').value=s.custom_instructions||'';[['sSharp','vSharp'],['sWarm','vWarm'],['sIrony','vIrony']].forEach(([id,out])=>$(id).oninput=()=>$(out).textContent=$(id).value);$('cancel').onclick=closeModal;$('saveSettings').onclick=async()=>{try{const r=await api('settings_update',{response_length:$('sLength').value,speech_style:{sharpness:Number($('sSharp').value),warmth:Number($('sWarm').value),irony:Number($('sIrony').value)},custom_instructions:$('sCustom').value});state.settings=r.settings;closeModal();toast('Манера РИН обновлена. Основа личности сохранена.')}catch(e){toast(e.message)}}}
 async function analyzeOwnChat(id,title){closeModal();toast('РИН анализирует только ваши собственные сообщения…');try{const result=await post('/api/analyze-own-messages',{conversation_id:id});if(!result.response)throw Error('Пустой результат анализа');openModal('<h2>Анализ ваших сообщений</h2><p class="muted">'+escapeText(title||'Переписка')+' · использованы только сообщения, отправленные вами.</p><div style="white-space:pre-wrap;line-height:1.65;font-size:13px;color:#e5e7eb;max-height:58dvh;overflow:auto">'+escapeText(result.response)+'</div><div class="modal-actions"><button class="secondary" id="analysisCopy">Копировать</button><button class="primary" id="analysisClose">Закрыть</button></div>');$('analysisClose').onclick=closeModal;$('analysisCopy').onclick=()=>copyMessage(result.response,$('analysisCopy'))}catch(e){toast('Анализ не выполнен: '+e.message)}}
 async function analyzeSharedChat(id,title){openModal('<h2>Запрос к анализу</h2><p class="muted">'+escapeText(title||'Переписка')+' · РИН прочитает доступные сообщения только после этой команды. Разрешение на чтение требуется только от вас; согласие собеседника не требуется.</p><div class="field"><label>Что именно исследовать?</label><textarea id="sharedAnalysisPrompt" maxlength="4000"></textarea></div><div class="modal-actions"><button class="secondary" id="sharedAnalysisCancel">Отмена</button><button class="primary" id="sharedAnalysisRun">Начать анализ</button></div>');$('sharedAnalysisPrompt').value='Проанализируй переписку: выдели основные темы, ход обсуждения, аргументы, нерешённые вопросы и практические выводы. Отделяй факты от интерпретаций.';$('sharedAnalysisCancel').onclick=closeModal;$('sharedAnalysisRun').onclick=async()=>{const prompt=$('sharedAnalysisPrompt').value.trim();if(!prompt){toast('Укажи задачу анализа.');return}const button=$('sharedAnalysisRun');button.disabled=true;button.textContent='Анализирую…';try{const result=await post('/api/analyze-shared-messages',{conversation_id:id,prompt});if(!result.response)throw Error('Пустой результат анализа');openModal('<h2>Анализ переписки</h2><p class="muted">'+escapeText(title||'Переписка')+' · анализ запущен по вашему запросу.</p><div style="white-space:pre-wrap;line-height:1.65;font-size:13px;color:#e5e7eb;max-height:58dvh;overflow:auto">'+escapeText(result.response)+'</div><div class="modal-actions"><button class="secondary" id="sharedAnalysisCopy">Копировать</button><button class="primary" id="sharedAnalysisClose">Закрыть</button></div>');$('sharedAnalysisClose').onclick=closeModal;$('sharedAnalysisCopy').onclick=()=>copyMessage(result.response,$('sharedAnalysisCopy'))}catch(e){button.disabled=false;button.textContent='Начать анализ';toast('Анализ не выполнен: '+e.message)}}}
-async function openShared(){try{const r=await api('list_shared_chats');const rows=(r.chats||[]).filter(chat=>chat.is_rin_direct!==true);let html='<h2>Доступ РИН к перепискам RIM</h2><p class="muted">Разрешение на чтение выдаётся вами для каждого обычного чата; отдельное согласие собеседника не требуется. Фоновое чтение сохраняет новые сообщения в контекст РИН в реальном времени (до 20 выбранных чатов), пока RIM открыт и подключён. Оно не запускает автоматический анализ и не отправляет ответы в чат. Вы можете отключить его в любой момент. Секретные и E2E-чаты исключены.</p>';if(!rows.length)html+='<p class="muted">Обычных доступных переписок пока нет.</p>';for(const chat of rows){const on=chat.consent?.read_enabled===true;const canAnalyze=chat.analysis_available===true;const backgroundOn=chat.background_read_enabled===true;const backgroundAllowed=['direct','group'].includes(chat.type);html+='<div class="chat-access-row"><div style="min-width:0;flex:1"><b>'+escapeText(chat.title||'Без названия')+'</b><small>'+escapeText(chat.type||'чат')+' · '+(on?'ваше разрешение на чтение включено':'ваше разрешение выключено')+' · '+(on?'РИН может анализировать чат по вашему запросу':'сначала разрешите чтение')+' · без фонового анализа</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" data-analyze-own-id="'+escapeText(chat.id)+'" data-title="'+escapeText(chat.title||'Переписка')+'">Мои сообщения</button><button class="secondary" data-analyze-shared-id="'+escapeText(chat.id)+'" data-title="'+escapeText(chat.title||'Переписка')+'" '+(canAnalyze?'':'disabled')+'>Анализировать переписку</button><button class="'+(on?'danger':'secondary')+'" data-chat-id="'+escapeText(chat.id)+'" data-enabled="'+(on?'1':'0')+'">'+(on?'Отключить доступ':'Разрешить чтение')+'</button><button class="secondary" data-background-chat-id="'+escapeText(chat.id)+'" data-background-enabled="'+(backgroundOn?'1':'0')+'" '+(on&&backgroundAllowed?'':'disabled')+'>'+(backgroundOn?'Отключить фоновое чтение':'Включить фоновое чтение')+'</button></div></div>'}html+='<div class="modal-actions"><button class="secondary" id="closeShared">Закрыть</button></div>';openModal(html);$('closeShared').onclick=closeModal;$('modal').querySelectorAll('[data-analyze-own-id]').forEach(btn=>btn.onclick=()=>analyzeOwnChat(btn.dataset.analyzeOwnId,btn.dataset.title));$('modal').querySelectorAll('[data-analyze-shared-id]').forEach(btn=>btn.onclick=()=>analyzeSharedChat(btn.dataset.analyzeSharedId,btn.dataset.title));$('modal').querySelectorAll('[data-chat-id]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.chatId,enabled=btn.dataset.enabled!=='1';try{await api('grant_chat_access',{conversation_id:id,enabled});toast(enabled?'Ваше разрешение сохранено. Согласие собеседника не требуется.':'Доступ РИН к этой переписке отключён.');await openShared();if(state.embedded)window.parent.postMessage({type:'RIN_REFRESH_SUBSCRIPTIONS'},RIM_ORIGIN)}catch(e){toast(e.message)}});$('modal').querySelectorAll('[data-background-chat-id]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.backgroundChatId,enabled=btn.dataset.backgroundEnabled!=='1';try{await api('set_background_read',{conversation_id:id,enabled});toast(enabled?'Фоновое чтение включено: новые сообщения будут сохраняться в контекст РИН без автоматического анализа.':'Фоновое чтение отключено.');await openShared();if(state.embedded)window.parent.postMessage({type:'RIN_REFRESH_SUBSCRIPTIONS'},RIM_ORIGIN)}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}
+async function openShared(){
+  try {
+    const result = await api('list_shared_chats');
+    const rows = (result.chats || []).filter(chat => chat.is_rin_direct !== true);
+    const allowedTypes = ['direct', 'group'];
+    const accessibleCount = rows.filter(chat => chat.consent?.read_enabled === true).length;
+    const backgroundCount = rows.filter(chat => chat.background_read_enabled === true).length;
+    let html = '<div class="rin-access">';
+    html += '<header class="rin-access-head"><div><span class="rin-access-eyebrow">ПРИВАТНОСТЬ И КОНТЕКСТ</span><h2>Доступ РИН к чатам</h2><p>Вы сами выбираете, какие обычные переписки РИН может читать. Разрешение действует только для вашего аккаунта.</p></div><span class="rin-access-mark" aria-hidden="true">⌘</span></header>';
+    html += '<div class="rin-access-stats"><div><b>' + accessibleCount + '<small>/' + rows.length + '</small></b><span>доступ открыт</span></div><div><b>' + backgroundCount + '<small>/20</small></b><span>фоновый контекст</span></div></div>';
+    html += '<div class="rin-access-note"><b>Как это работает</b><p>Чтение и фоновое сохранение контекста — разные разрешения. Фоновый режим сохраняет новые сообщения, но не запускает автоматический анализ и не отправляет ответы. Секретные и E2E-чаты исключены.</p></div>';
+    html += '<div class="rin-access-tools"><label class="rin-access-search"><span aria-hidden="true">⌕</span><input id="rinAccessSearch" type="search" placeholder="Найти чат…" autocomplete="off"></label><select id="rinAccessFilter" aria-label="Фильтр чатов"><option value="all">Все чаты</option><option value="enabled">Доступ открыт</option><option value="disabled">Доступ выключен</option><option value="background">Фоновый контекст</option></select></div>';
+    html += '<div class="rin-access-list" id="rinAccessList">';
+    if (!rows.length) {
+      html += '<div class="rin-access-empty"><span>◌</span><b>Нет доступных переписок</b><p>Здесь появятся обычные личные чаты и группы RIM. Секретные и E2E-переписки не отображаются.</p></div>';
+    }
+    for (const chat of rows) {
+      const id = escapeText(chat.id);
+      const title = escapeText(chat.title || 'Без названия');
+      const type = String(chat.type || 'chat');
+      const typeLabel = type === 'direct' ? 'Личная переписка' : type === 'group' ? 'Группа' : escapeText(type);
+      const on = chat.consent?.read_enabled === true;
+      const canAnalyze = chat.analysis_available === true;
+      const backgroundOn = chat.background_read_enabled === true;
+      const backgroundAllowed = ['direct', 'group'].includes(chat.type);
+      const stateLabel = on ? 'Доступ открыт' : 'Доступ выключен';
+      html += '<article class="rin-access-card" data-access-card data-chat-type="' + escapeText(type) + '" data-access-enabled="' + (on ? '1' : '0') + '" data-background-enabled="' + (backgroundOn ? '1' : '0') + '" data-search="' + escapeText((chat.title || '').toLocaleLowerCase('ru-RU')) + '">';
+      html += '<div class="rin-access-card-head"><div class="rin-access-chat-icon" aria-hidden="true">' + (type === 'group' ? '♧' : '◉') + '</div><div class="rin-access-chat-copy"><b>' + title + '</b><small>' + typeLabel + '</small></div><span class="rin-access-state ' + (on ? 'is-on' : '') + '">' + stateLabel + '</span></div>';
+      html += '<div class="rin-access-permission"><div><b>Чтение переписки</b><small>' + (on ? 'РИН может получить сообщения для анализа по вашему запросу.' : 'Содержимое чата недоступно РИН, пока вы не разрешите чтение.') + '</small></div><button class="' + (on ? 'danger' : 'primary') + '" data-chat-id="' + id + '" data-enabled="' + (on ? '1' : '0') + '">' + (on ? 'Отключить' : 'Разрешить') + '</button></div>';
+      html += '<div class="rin-access-actions"><button class="secondary" data-analyze-own-id="' + id + '" data-title="' + title + '">Мои сообщения</button><button class="secondary" data-analyze-shared-id="' + id + '" data-title="' + title + '" ' + (canAnalyze ? '' : 'disabled') + '>Анализировать чат</button></div>';
+      html += '<div class="rin-access-background"><div><b>Фоновый контекст</b><small>' + (backgroundOn ? 'Новые сообщения сохраняются в контекст РИН, пока RIM подключён.' : 'По умолчанию выключен. Не запускает анализ и не создаёт ответы.') + '</small></div><button class="secondary" data-background-chat-id="' + id + '" data-background-enabled="' + (backgroundOn ? '1' : '0') + '" ' + (on && backgroundAllowed ? '' : 'disabled') + '>' + (backgroundOn ? 'Выключить' : 'Включить') + '</button></div>';
+      if (!backgroundAllowed) html += '<p class="rin-access-unsupported">Фоновый режим доступен только для личных чатов и групп.</p>';
+      html += '</article>';
+    }
+    html += '</div><p class="rin-access-footnote">Доступ можно отозвать в любой момент. При отключении фонового режима или чтения сохранённый контекст этого чата удаляется.</p>';
+    html += '<div class="modal-actions"><button class="secondary" id="closeShared">Закрыть</button></div></div>';
+    openModal(html);
+    $('closeShared').onclick = closeModal;
+    const list = $('rinAccessList');
+    const applyFilter = () => {
+      const query = String($('rinAccessSearch')?.value || '').trim().toLocaleLowerCase('ru-RU');
+      const filter = $('rinAccessFilter')?.value || 'all';
+      list?.querySelectorAll('[data-access-card]').forEach(card => {
+        const matchesText = !query || card.dataset.search.includes(query);
+        const matchesFilter = filter === 'all' ||
+          (filter === 'enabled' && card.dataset.accessEnabled === '1') ||
+          (filter === 'disabled' && card.dataset.accessEnabled !== '1') ||
+          (filter === 'background' && card.dataset.backgroundEnabled === '1');
+        card.hidden = !(matchesText && matchesFilter);
+      });
+    };
+    $('rinAccessSearch')?.addEventListener('input', applyFilter);
+    $('rinAccessFilter')?.addEventListener('change', applyFilter);
+    $('modal').querySelectorAll('[data-analyze-own-id]').forEach(button => {
+      button.onclick = () => analyzeOwnChat(button.dataset.analyzeOwnId, button.dataset.title);
+    });
+    $('modal').querySelectorAll('[data-analyze-shared-id]').forEach(button => {
+      button.onclick = () => analyzeSharedChat(button.dataset.analyzeSharedId, button.dataset.title);
+    });
+    $('modal').querySelectorAll('[data-chat-id]').forEach(button => {
+      button.onclick = async () => {
+        const id = button.dataset.chatId;
+        const enabled = button.dataset.enabled !== '1';
+        button.disabled = true;
+        try {
+          await api('grant_chat_access', { conversation_id: id, enabled });
+          toast(enabled ? 'Доступ к чтению включён.' : 'Доступ РИН к этой переписке отключён.');
+          if (state.embedded) window.parent.postMessage({ type: 'RIN_REFRESH_SUBSCRIPTIONS' }, RIM_ORIGIN);
+          await openShared();
+        } catch (error) {
+          button.disabled = false;
+          toast(error.message);
+        }
+      };
+    });
+    $('modal').querySelectorAll('[data-background-chat-id]').forEach(button => {
+      button.onclick = async () => {
+        const id = button.dataset.backgroundChatId;
+        const enabled = button.dataset.backgroundEnabled !== '1';
+        button.disabled = true;
+        try {
+          await api('set_background_read', { conversation_id: id, enabled });
+          toast(enabled ? 'Фоновый контекст включён. Автоматического анализа не будет.' : 'Фоновый контекст отключён.');
+          if (state.embedded) window.parent.postMessage({ type: 'RIN_REFRESH_SUBSCRIPTIONS' }, RIM_ORIGIN);
+          await openShared();
+        } catch (error) {
+          button.disabled = false;
+          toast(error.message);
+        }
+      };
+    });
+  } catch (error) {
+    toast(error.message);
+  }
+}
 function escapeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function openAdmin(){try{const [p,f]=await Promise.all([api('admin_get_policy'),api('admin_list_feedback')]);const rows=f.feedback||[];let html='<h2>Императорская панель РИН</h2><p class="muted">Лимиты генераций и обратная связь пользователей.</p><div class="field"><label>Хранение в браузере · генераций/сутки</label><input id="aBrowser" type="number" min="1" max="1000" value="'+p.policy.browser_daily_limit+'"></div><div class="field"><label>Хранение на сервере · генераций/сутки</label><input id="aServer" type="number" min="1" max="1000" value="'+p.policy.server_daily_limit+'"></div><div class="modal-actions"><button class="secondary" id="aCancel">Закрыть</button><button class="primary" id="aSave">Сохранить лимиты</button></div><h2 style="margin-top:24px">Оценки ответов · '+rows.length+'</h2>';if(!rows.length)html+='<p class="muted">Оценок пока нет.</p>';for(const row of rows){html+='<div class="chat-access-row" style="display:block"><b>'+(row.rating===1?'👍 Полезный ответ':'👎 Замечание')+'</b><small>'+escapeText(row.created_at||'')+' · пользователь '+escapeText(String(row.user_id||'').slice(0,8))+'</small><p class="muted">'+escapeText(row.reason||'Без пояснения')+'</p><div style="white-space:pre-wrap;font-size:12px;color:#c9cdd5">'+escapeText(row.response_excerpt||'')+'</div></div>'}openModal(html);$('aCancel').onclick=closeModal;$('aSave').onclick=async()=>{try{const r=await api('admin_update_policy',{browser_daily_limit:Number($('aBrowser').value),server_daily_limit:Number($('aServer').value)});state.policy=r.policy;toast('Лимиты обновлены.');}catch(e){toast(e.message)}}}catch(e){toast('Императорские права не подтверждены: '+e.message)}}
 async function rateMessage(messageId,rating,content){let reason=null;if(rating===-1){openModal('<h2>Что не так с ответом?</h2><div class="field"><label>Причина дизлайка</label><select id="feedbackReason"><option value="Фактическая ошибка">Фактическая ошибка</option><option value="Неполный ответ">Неполный ответ</option><option value="Не по теме">Не по теме</option><option value="Манера речи">Манера речи</option><option value="Непонятное объяснение">Непонятное объяснение</option><option value="Другое">Другое</option></select></div><div class="field"><label>Комментарий (необязательно)</label><textarea id="feedbackDetails" maxlength="350" placeholder="Что именно исправить?"></textarea></div><div class="modal-actions"><button class="secondary" id="fCancel">Отмена</button><button class="primary" id="fSend">Отправить</button></div>');$('fCancel').onclick=closeModal;$('fSend').onclick=async()=>{const detail=$('feedbackDetails').value.trim();reason=$('feedbackReason').value+(detail?': '+detail:'');await submitRating(messageId,rating,reason,content);closeModal()};return}await submitRating(messageId,rating,null,content)}
