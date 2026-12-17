@@ -41,6 +41,6 @@ test('RIN keeps long server conversations navigable and version history availabl
   assert.match(html, /if\(stickToBottom\)sc\.scrollTop=sc\.scrollHeight/);
   assert.match(html, /async function loadOlderMessages\(\)/);
   assert.match(html, /state\.hasOlderMessages=result\.has_more===true/);
-  assert.match(html, /scrollTop\+\(sc\.scrollHeight-oldHeight\)/);
+  assert.match(html, /scrollTop=oldTop\+\(sc\.scrollHeight-oldHeight\)/);
   assert.match(html, /scrollTop<100\)void loadOlderMessages\(\)/);
 });
