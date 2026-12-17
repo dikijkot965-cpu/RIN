@@ -14,3 +14,22 @@ test('RIN browser application inline script parses before deployment', () => {
   catch (error) { syntaxError = error; }
   assert.equal(syntaxError, null, syntaxError?.stack || 'inline application script has invalid syntax');
 });
+
+test('shared chat controls use requester authorization and expose explicit realtime context capture', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /chat\.analysis_available===true/);
+  assert.match(html, /data-background-chat-id/);
+  assert.match(html, /set_background_read/);
+  assert.match(html, /RIN_REFRESH_SUBSCRIPTIONS/);
+  assert.match(html, /не запускает автоматический анализ/);
+  assert.doesNotMatch(html, /\(all\?''\s*:\s*'disabled'\)/);
+});
+
+test('RIN keeps long server conversations navigable and version history available', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /async function deleteChat\(id\)/);
+  assert.match(html, /async function editMessage\(id,role,current\)/);
+  assert.match(html, /async function showMessageVersions\(id\)/);
+  assert.match(html, /async function restoreMessageVersion\(id,version\)/);
+  assert.match(html, /function updateJumpButton\(\)/);
+});
